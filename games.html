@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Games - Civ4Fans</title>
+<title>Live Games - Civ4Fans</title>
 <meta name="description" content="Live and past Beyond the Game matches, with the numbers behind them.">
 <style>
   /* Same colours as the Civ4Fans home page */
@@ -22,7 +22,7 @@
     --btn-hover: #5e4423;
     --btn-border: #dcb15e;
     --btn-text: #f5e1b9;
-    --line: rgba(196, 158, 82, .22);
+    --line: rgba(196, 158, 82, .2);
   }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
@@ -31,20 +31,21 @@
     min-height: 100vh;
     color: var(--body);
     font-family: Arial, "Segoe UI", sans-serif;
-    line-height: 1.6;
+    line-height: 1.5;
     background: radial-gradient(ellipse at top, #262c36 0%, var(--bg) 55%);
   }
-  main { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+  main { max-width: 78rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem; }
   a { color: var(--gold-light); }
   a:hover { color: var(--text); }
   a:focus-visible, button:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
 
-  .crumbs { margin: 0 0 1.5rem; font-size: .95rem; }
-  header { text-align: center; margin-bottom: 2.25rem; }
+  .tabs { display: flex; gap: 1.5rem; margin: 0 0 1.25rem; font-size: .95rem; }
+  .tabs a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
+
   h1 {
-    margin: 0;
+    margin: 0 0 1rem;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(2.4rem, 8vw, 3.4rem);
+    font-size: clamp(1.8rem, 6vw, 2.3rem);
     line-height: 1.1;
     font-weight: 700;
     background: linear-gradient(#ffe191, #be7d23);
@@ -52,89 +53,84 @@
     background-clip: text;
     color: transparent;
     filter: drop-shadow(0 2px 0 #5c3714);
+    display: inline-block;
   }
-  .tagline { margin: .75rem auto 0; max-width: 34rem; }
-  .rule {
-    position: relative; height: 1px; margin: 1.5rem auto 0; max-width: 20rem;
-    background: linear-gradient(90deg, transparent, var(--gold), transparent);
-  }
-  .rule::after {
-    content: ""; position: absolute; left: 50%; top: 50%;
-    width: 9px; height: 9px; background: var(--gold);
-    transform: translate(-50%, -50%) rotate(45deg);
-    box-shadow: 0 0 0 3px var(--bg);
-  }
+  .hairline { height: 1px; margin: 0 0 1.1rem; background: linear-gradient(90deg, var(--gold), transparent); }
 
-  .panel {
-    display: block;
+  .box {
     background: var(--panel);
     border: 1px solid var(--gold);
     border-left-width: 5px;
     border-radius: 3px;
-    padding: 1.25rem 1.5rem;
-    margin-bottom: 1.1rem;
-    color: inherit;
-    text-decoration: none;
+    padding: .85rem 1.1rem;
+    margin-bottom: .9rem;
   }
-  a.panel:hover { background: var(--panel-hover); border-color: var(--gold-light); color: inherit; }
   h2 {
-    margin: 0 0 .3rem;
+    margin: 0;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     color: var(--title);
   }
   h3 {
-    margin: 0 0 .8rem;
+    margin: 0 0 .5rem;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     color: var(--title);
   }
-  .head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
-  .badge {
-    font-size: .85rem; border: 1px solid var(--gold-dark); border-radius: 3px;
-    padding: 0 .55rem; color: var(--muted);
-  }
+  .head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; }
+  .meta { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; }
+  .note { font-size: .88rem; color: var(--muted); margin: .5rem 0 0; }
+  .empty { text-align: center; padding: 1.5rem 1rem; }
+  .error { color: var(--title); }
+
+  .badge { font-size: .78rem; border: 1px solid var(--gold-dark); border-radius: 3px; padding: 0 .45rem; color: var(--muted); white-space: nowrap; }
   .badge.live { background: var(--gold-light); border-color: var(--gold-light); color: var(--bg); font-weight: 700; }
-  .meta { margin: 0 0 .35rem; color: var(--muted); font-size: .95rem; }
-  .who { margin: 0; }
-  .note { font-size: .9rem; color: var(--muted); margin: .7rem 0 0; }
-  .empty { text-align: center; padding: 2rem 1rem; }
 
+  /* dense tables */
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { padding: .5rem .7rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-  th { color: var(--muted); font-weight: 700; }
-  td.num, th.num { text-align: right; }
-  tr:last-child td { border-bottom: 0; }
-  .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin-right: .5rem; vertical-align: -1px; }
-  .sub { color: var(--muted); font-size: .85rem; }
-  .out { color: var(--muted); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+  .grid th, .grid td { padding: .28rem .55rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  .grid th { color: var(--muted); font-weight: 700; font-size: .8rem; }
+  .grid th.sortable { cursor: pointer; user-select: none; }
+  .grid th.sortable:hover { color: var(--gold-light); }
+  .grid th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .65rem; }
+  .grid th[aria-sort="descending"]::after { content: " \25BC"; font-size: .65rem; }
+  .grid .num { text-align: right; }
+  .grid tbody tr:last-child td { border-bottom: 0; }
+  .grid tbody tr:hover td { background: var(--panel-hover); }
+  .grid td.top { color: var(--gold-light); font-weight: 700; }
+  .grid td.dim, .grid tr.out td, .grid tr.dim td { color: var(--muted); }
+  .grid td.clip { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
+  .grid .first { position: sticky; left: 0; background: var(--panel); }
+  .grid tbody tr:hover .first { background: var(--panel-hover); }
+  tr.click { cursor: pointer; }
+  .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .45rem; vertical-align: -1px; }
 
-  .metrics { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+  .metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
   .metrics button {
-    font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
+    font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer;
     background: transparent; color: var(--btn-text);
-    border: 1px solid var(--gold-dark); border-radius: 3px; padding: .35rem .9rem;
+    border: 1px solid var(--gold-dark); border-radius: 3px; padding: .2rem .75rem;
   }
   .metrics button:hover { background: var(--btn-hover); }
   .metrics button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn-border); color: #fff3d6; }
-
   .chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
-  .readout { min-height: 3rem; margin: .6rem 0 0; font-size: .95rem; }
-  .readout span.item { display: inline-block; margin-right: 1.1rem; white-space: nowrap; }
+  .readout { min-height: 2.6rem; margin: .4rem 0 0; font-size: .88rem; }
+  .readout .item { display: inline-block; margin-right: 1rem; white-space: nowrap; }
 
-  footer { margin-top: 2.5rem; text-align: center; font-size: .9rem; color: var(--muted); }
-  .error { color: var(--title); }
+  footer { margin-top: 2rem; text-align: center; font-size: .88rem; color: var(--muted); }
+  footer p { margin: 0 0 .3rem; }
 </style>
 </head>
 <body>
 <main>
-  <p class="crumbs"><a href="index.html">Civ4Fans home</a></p>
-  <header>
-    <h1>Games</h1>
-    <p class="tagline">Beyond the Game matches, live and past, with the numbers behind them.</p>
-    <div class="rule"></div>
-  </header>
+  <nav class="tabs" aria-label="Main">
+    <a href="index.html">Home</a>
+    <a href="games.html" aria-current="page">Live Games</a>
+  </nav>
+
+  <h1>Live Games</h1>
+  <div class="hairline"></div>
 
   <div id="view" aria-live="polite"><p class="empty">Loading games...</p></div>
 
@@ -152,20 +148,44 @@
   var API = "https://nicopenny.pythonanywhere.com";
   var REFRESH_MS = 30000;
 
-  var METRICS = [
-    { key: "score",      label: "Score" },
-    { key: "cities",     label: "Cities" },
-    { key: "food",       label: "Food" },
-    { key: "production", label: "Production" },
-    { key: "gnp",        label: "Commerce" },
-    { key: "army",       label: "Army power" }
-  ];
   var COLORS = ["#ebc570", "#6fb7e9", "#e2776b", "#7fcf8a", "#b58be0", "#e09a52", "#5fd0c4", "#d6d6d6"];
+
+  // Chart metrics
+  var METRICS = [
+    { key: "score",       label: "Score" },
+    { key: "cities",      label: "Cities" },
+    { key: "food",        label: "Food" },
+    { key: "production",  label: "Production" },
+    { key: "gnp",         label: "Commerce" },
+    { key: "army",        label: "Army power" },
+    { key: "cities_lost", label: "Cities lost" }
+  ];
+
+  // Player table columns, in display order.
+  //  num: right-aligned number   best: highlight the highest value   dim: muted text   clip: long text
+  var COLS = [
+    { k: "name",         label: "Player",       first: true },
+    { k: "civ",          label: "Civ" },
+    { k: "leader",       label: "Leader" },
+    { k: "team",         label: "Team",         num: true },
+    { k: "type",         label: "Type" },
+    { k: "score",        label: "Score",        num: true, best: true },
+    { k: "cities",       label: "Cities",       num: true, best: true },
+    { k: "cities_lost",  label: "Lost",         num: true },
+    { k: "cities_razed", label: "Razed",        num: true },
+    { k: "food",         label: "Food",         num: true, best: true },
+    { k: "production",   label: "Production",   num: true, best: true },
+    { k: "gnp",          label: "Commerce",     num: true, best: true },
+    { k: "army",         label: "Army power",   num: true, best: true },
+    { k: "golden_ages",  label: "Golden ages",  num: true, best: true },
+    { k: "tech",         label: "Researching" },
+    { k: "traits",       label: "Traits",       dim: true, clip: true }
+  ];
 
   var view = document.getElementById("view");
   var metric = "score";
-  var current = null;      // data of the game being viewed
-  var timer = null;
+  var sort = { key: null, dir: 1 };   // null = the game's own player order
+  var current = null;
 
   // ---------- helpers ----------
   function esc(s) {
@@ -174,16 +194,15 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function fmt(n) {
-    if (n == null) return "-";
+    if (n == null || n === "") return "-";
     return Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
   }
   function when(iso) {
     var d = new Date(iso);
-    return isNaN(d) ? "" : d.toLocaleString();
+    return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
   }
-  function statusLabel(s) {
-    return s === "live" ? "Live" : s === "finished" ? "Finished" : "No recent updates";
-  }
+  function statusLabel(s) { return s === "live" ? "Live" : s === "finished" ? "Finished" : "Idle"; }
+  function badge(s) { return '<span class="badge ' + (s === "live" ? "live" : "") + '">' + statusLabel(s) + '</span>'; }
   function get(path) {
     return fetch(API + path).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -191,34 +210,42 @@
     });
   }
   function showError() {
-    view.innerHTML = '<section class="panel empty"><p class="error">The game server did not answer. Check your connection and try again in a minute.</p></section>';
+    view.innerHTML = '<section class="box empty"><p class="error">The game server did not answer. Check your connection and try again in a minute.</p></section>';
   }
-  function gameTitle(g) {
-    return g.name ? g.name : "Unnamed game (id " + g.id + ")";
-  }
+  function gameTitle(g) { return g.name ? g.name : "Unnamed game (id " + g.id + ")"; }
+  function hashId() { return decodeURIComponent(location.hash.replace(/^#/, "")); }
 
   // ---------- games list ----------
   function showList() {
     current = null;
     get("/api/games").then(function (games) {
       if (!games.length) {
-        view.innerHTML = '<section class="panel empty"><h2>No games yet</h2><p>Games appear here once a player starts one with the monitor on.</p></section>';
+        view.innerHTML = '<section class="box empty"><h2>No games yet</h2><p>Games appear here once a player starts one with the monitor on.</p></section>';
         return;
       }
-      view.innerHTML = games.map(function (g) {
-        var who = g.players.map(function (p) {
-          return esc(p.name) + (p.civ ? " (" + esc(p.civ) + ")" : "");
-        }).join(", ");
-        var meta = [g.map, g.speed, g.era].filter(Boolean).map(esc).join(", ");
-        var turn = g.last_turn != null
-          ? "Turn " + g.last_turn + (g.max_turns ? " of " + g.max_turns : "")
-          : "No turn played yet";
-        return '<a class="panel" href="#' + encodeURIComponent(g.id) + '">' +
-          '<div class="head-row"><h2>' + esc(gameTitle(g)) + '</h2>' +
-          '<span class="badge ' + (g.status === "live" ? "live" : "") + '">' + statusLabel(g.status) + '</span></div>' +
-          '<p class="meta">' + (meta ? meta + ". " : "") + turn + ". Started " + esc(when(g.first_seen)) + '</p>' +
-          '<p class="who">' + (who || "Players not reported") + '</p></a>';
+      var rows = games.map(function (g) {
+        var id = encodeURIComponent(g.id);
+        var who = g.players.map(function (p) { return esc(p.name); }).join(", ");
+        var turn = g.last_turn != null ? g.last_turn + (g.max_turns ? " / " + g.max_turns : "") : "-";
+        return '<tr class="click' + (g.status === "stale" ? " dim" : "") + '" data-id="' + esc(id) + '">' +
+          '<td class="first">' + badge(g.status) + '</td>' +
+          '<td><a href="#' + esc(id) + '">' + esc(gameTitle(g)) + '</a></td>' +
+          '<td class="num">' + turn + '</td>' +
+          '<td>' + esc(g.map || "-") + '</td>' +
+          '<td>' + esc(g.speed || "-") + '</td>' +
+          '<td>' + esc(g.era || "-") + '</td>' +
+          '<td class="clip">' + (who || "-") + '</td>' +
+          '<td>' + esc(when(g.first_seen)) + '</td></tr>';
       }).join("");
+      view.innerHTML = '<section class="box"><div class="table-wrap"><table class="grid"><thead><tr>' +
+        '<th class="first">Status</th><th>Game</th><th class="num">Turn</th><th>Map</th><th>Speed</th><th>Era</th><th>Players</th><th>Started</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+
+      view.querySelector("tbody").addEventListener("click", function (e) {
+        if (e.target.closest("a")) return;
+        var tr = e.target.closest("tr");
+        if (tr) location.hash = tr.getAttribute("data-id");
+      });
     }).catch(showError);
   }
 
@@ -230,63 +257,108 @@
     }).catch(showError);
   }
 
-  function latestByPlayer(stats) {
-    var map = {};
-    stats.forEach(function (s) { map[s.idx] = s; });   // stats arrive sorted by turn
-    return map;
+  function buildRows(d) {
+    var latest = {};
+    d.stats.forEach(function (s) { latest[s.idx] = s; });      // stats arrive sorted by turn
+    return d.players.map(function (p) {
+      var s = latest[p.idx] || {};
+      return {
+        idx: p.idx, name: p.name, civ: p.civ, leader: p.leader, team: p.team,
+        type: s.status || p.status, traits: p.traits,
+        score: s.score, cities: s.cities, cities_lost: s.cities_lost, cities_razed: s.cities_razed,
+        food: s.food, production: s.production, gnp: s.gnp, army: s.army,
+        golden_ages: s.golden_ages, tech: s.tech
+      };
+    });
+  }
+
+  function sortedRows(rows) {
+    if (!sort.key) return rows;
+    var col = COLS.filter(function (c) { return c.k === sort.key; })[0];
+    return rows.slice().sort(function (a, b) {
+      var x = a[sort.key], y = b[sort.key];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (col.num) return (Number(x) - Number(y)) * sort.dir;
+      return String(x).localeCompare(String(y)) * sort.dir;
+    });
   }
 
   function renderGame() {
     var d = current, g = d.game;
-    var latest = latestByPlayer(d.stats);
+    var rows = buildRows(d);
 
-    var meta = [g.map, g.speed, g.era].filter(Boolean).map(esc).join(", ");
-    var facts = [];
-    if (g.mod) facts.push(esc(g.mod));
-    facts.push(g.last_turn != null ? "Turn " + g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "No turn played yet");
-    if (g.minutes_played != null) facts.push(fmt(g.minutes_played) + " minutes played");
-    facts.push("Started " + esc(when(g.first_seen)));
+    // highest value per "best" column (ignoring eliminated players, and only if values differ)
+    var top = {};
+    COLS.forEach(function (c) {
+      if (!c.best) return;
+      var vals = rows.filter(function (r) { return r.type !== "Eliminated" && r[c.k] != null; })
+                     .map(function (r) { return Number(r[c.k]); });
+      if (vals.length > 1 && Math.max.apply(null, vals) > Math.min.apply(null, vals)) top[c.k] = Math.max.apply(null, vals);
+    });
 
-    var rows = d.players.map(function (p) {
-      var s = latest[p.idx] || {};
-      var out = s.status === "Eliminated";
-      return '<tr' + (out ? ' class="out"' : '') + '>' +
-        '<td><span class="swatch" style="background:' + COLORS[p.idx % COLORS.length] + '"></span>' + esc(p.name) +
-        '<div class="sub">' + esc(p.civ) + (p.leader ? ", " + esc(p.leader) : "") + (out ? ", eliminated" : "") + '</div></td>' +
-        '<td class="num">' + fmt(s.score) + '</td>' +
-        '<td class="num">' + fmt(s.cities) + '</td>' +
-        '<td class="num">' + fmt(s.food) + '</td>' +
-        '<td class="num">' + fmt(s.production) + '</td>' +
-        '<td class="num">' + fmt(s.gnp) + '</td>' +
-        '<td class="num">' + fmt(s.army) + '</td>' +
-        '<td>' + esc(s.tech || "-") + '</td></tr>';
+    var head = COLS.map(function (c) {
+      var sorted = sort.key === c.k ? (sort.dir === 1 ? "ascending" : "descending") : "none";
+      return '<th class="sortable' + (c.num ? " num" : "") + (c.first ? " first" : "") + '" data-k="' + c.k +
+             '" aria-sort="' + sorted + '" tabindex="0">' + c.label + '</th>';
     }).join("");
 
-    var note = "";
-    if (String(g.id) === "0") {
-      note = '<p class="note">These updates arrived without a start message, which usually means a loaded save game.</p>';
-    }
+    var body = sortedRows(rows).map(function (r) {
+      var out = r.type === "Eliminated";
+      return '<tr' + (out ? ' class="out"' : '') + '>' + COLS.map(function (c) {
+        var cls = [];
+        if (c.num) cls.push("num");
+        if (c.first) cls.push("first");
+        if (c.dim) cls.push("dim");
+        if (c.clip) cls.push("clip");
+        if (c.best && top[c.k] != null && Number(r[c.k]) === top[c.k] && !out) cls.push("top");
+        var v = r[c.k], cell;
+        if (c.k === "name") cell = '<span class="swatch" style="background:' + COLORS[r.idx % COLORS.length] + '"></span>' + esc(v);
+        else if (c.num) cell = fmt(v);
+        else cell = esc(v == null || v === "" ? "-" : v);
+        return '<td' + (cls.length ? ' class="' + cls.join(" ") + '"' : '') + (c.clip ? ' title="' + esc(v) + '"' : '') + '>' + cell + '</td>';
+      }).join("") + '</tr>';
+    }).join("");
+
+    var facts = [];
+    if (g.mod) facts.push(esc(g.mod));
+    [g.map, g.speed, g.era].forEach(function (x) { if (x) facts.push(esc(x)); });
+    facts.push(g.last_turn != null ? "Turn " + g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "No turn played yet");
+    if (g.minutes_played != null) facts.push(fmt(g.minutes_played) + " min played");
+    facts.push("Started " + esc(when(g.first_seen)));
+    var note = String(g.id) === "0"
+      ? '<p class="note">These updates arrived without a start message, which usually means a loaded save game.</p>' : "";
 
     view.innerHTML =
-      '<p class="crumbs"><a href="#">Back to all games</a></p>' +
-      '<section class="panel">' +
-        '<div class="head-row"><h2>' + esc(gameTitle(g)) + '</h2><span class="badge ' + (g.status === "live" ? "live" : "") + '">' + statusLabel(g.status) + '</span></div>' +
-        (meta ? '<p class="meta">' + meta + '</p>' : '') +
-        '<p class="meta">' + facts.join(". ") + '.</p>' + note +
-      '</section>' +
-      '<section class="panel"><h3>Players</h3>' +
-        '<div class="table-wrap"><table><thead><tr>' +
-          '<th>Player</th><th class="num">Score</th><th class="num">Cities</th><th class="num">Food</th>' +
-          '<th class="num">Production</th><th class="num">Commerce</th><th class="num">Army power</th><th>Researching</th>' +
-        '</tr></thead><tbody>' + (rows || '<tr><td colspan="8">Players not reported yet.</td></tr>') + '</tbody></table></div>' +
-      '</section>' +
-      '<section class="panel"><h3>Turn by turn</h3>' +
-        '<div class="metrics" id="metrics">' + METRICS.map(function (m) {
+      '<section class="box"><div class="head-row"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) +
+        '<a href="#">All games</a></div>' +
+        '<p class="meta">' + facts.join(", ") + '</p>' + note + '</section>' +
+      '<section class="box"><div class="table-wrap"><table class="grid"><thead><tr>' + head + '</tr></thead><tbody>' +
+        (body || '<tr><td colspan="' + COLS.length + '">Players not reported yet.</td></tr>') + '</tbody></table></div>' +
+        '<p class="note">Latest turn reported. Click a column to sort, click again to reverse, once more to restore the game order. The highest value in each column is highlighted.</p></section>' +
+      '<section class="box"><h3>Turn by turn</h3><div class="metrics" id="metrics">' + METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
-        }).join("") + '</div>' +
-        '<div id="chartbox"></div><div class="readout" id="readout"></div>' +
-      '</section>';
+        }).join("") + '</div><div id="chartbox"></div><div class="readout" id="readout"></div></section>';
 
+    // sorting
+    var thead = view.querySelector("thead");
+    function sortBy(th) {
+      if (!th) return;
+      var key = th.getAttribute("data-k");
+      var col = COLS.filter(function (c) { return c.k === key; })[0];
+      var first = col.num ? -1 : 1;                       // numbers start high-to-low, text starts A-Z
+      if (sort.key !== key) { sort.key = key; sort.dir = first; }
+      else if (sort.dir === first) { sort.dir = -first; }
+      else { sort.key = null; sort.dir = 1; }
+      renderGame();
+    }
+    thead.addEventListener("click", function (e) { sortBy(e.target.closest("th")); });
+    thead.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sortBy(e.target.closest("th")); }
+    });
+
+    // chart metric buttons
     document.getElementById("metrics").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -329,7 +401,7 @@
     all.forEach(function (pt) { if (turns.indexOf(pt.t) < 0) turns.push(pt.t); });
     turns.sort(function (a, b) { return a - b; });
 
-    var W = 800, H = 340, L = 60, R = 16, T = 14, B = 30;
+    var W = 900, H = 300, L = 60, R = 16, T = 12, B = 28;
     var vmin = Math.min(0, Math.min.apply(null, all.map(function (p) { return p.v; })));
     var vmax = Math.max.apply(null, all.map(function (p) { return p.v; }));
     if (vmax === vmin) vmax = vmin + 1;
@@ -345,7 +417,7 @@
       svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(196,158,82,.22)"/>' +
              '<text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="12" fill="#b2a489">' + esc(fmt(v)) + '</text>';
     }
-    var every = Math.max(1, Math.ceil(turns.length / 8));
+    var every = Math.max(1, Math.ceil(turns.length / 10));
     turns.forEach(function (t, i) {
       if (i % every === 0 || i === turns.length - 1) {
         svg += '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#b2a489">' + t + '</text>';
@@ -363,7 +435,7 @@
     box.innerHTML = svg;
 
     function show(t) {
-      var html = '<strong>Turn ' + t + '</strong><br>';
+      var html = '<strong>Turn ' + t + '</strong> ';
       series.forEach(function (s) {
         var pt = s.pts.filter(function (x) { return x.t === t; })[0];
         if (pt) html += '<span class="item"><span class="swatch" style="background:' + s.color + '"></span>' + esc(s.p.name) + " " + esc(fmt(pt.v)) + '</span>';
@@ -373,32 +445,34 @@
     show(tmax);
 
     var el = document.getElementById("chart"), hov = document.getElementById("hov");
-    function onMove(e) {
+    el.addEventListener("pointermove", function (e) {
       var r = el.getBoundingClientRect();
       var x = (e.clientX - r.left) * W / r.width, best = turns[0];
       turns.forEach(function (t) { if (Math.abs(X(t) - x) < Math.abs(X(best) - x)) best = t; });
       hov.setAttribute("x1", X(best)); hov.setAttribute("x2", X(best)); hov.setAttribute("opacity", "1");
       show(best);
-    }
-    el.addEventListener("pointermove", onMove);
+    });
     el.addEventListener("pointerleave", function () { hov.setAttribute("opacity", "0"); show(tmax); });
   }
 
   // ---------- routing and refresh ----------
   function route() {
-    var id = decodeURIComponent(location.hash.replace(/^#/, ""));
+    var id = hashId();
+    sort = { key: null, dir: 1 };
     window.scrollTo(0, 0);
     if (id) showGame(id); else showList();
   }
   function refresh() {
-    var id = decodeURIComponent(location.hash.replace(/^#/, ""));
-    if (id) { get("/api/games/" + encodeURIComponent(id)).then(function (data) { current = data; renderGame(); }).catch(function () {}); }
-    else showList();
+    var id = hashId();
+    if (id) {
+      get("/api/games/" + encodeURIComponent(id)).then(function (data) { current = data; renderGame(); }).catch(function () {});
+    } else {
+      showList();
+    }
   }
   window.addEventListener("hashchange", route);
-  timer = setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
+  setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
 
-  // footer: last message received
   get("/api/status").then(function (s) {
     if (s.last_received) document.getElementById("status").textContent = "Last game message received " + when(s.last_received) + ".";
   }).catch(function () {});
