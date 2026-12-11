@@ -35,6 +35,12 @@
   }
   main { max-width: 44rem; margin: 0 auto; padding: 3.5rem 1.25rem 3rem; }
 
+  .tabs { display: flex; gap: 1.5rem; margin: -1.5rem 0 1.5rem; font-size: .95rem; }
+  .tabs a { color: var(--gold-light); }
+  .tabs a:hover { color: var(--text); }
+  .tabs a:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
+  .tabs a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
+
   header { text-align: center; margin-bottom: 2.5rem; }
   h1 {
     margin: 0;
@@ -100,6 +106,11 @@
 </head>
 <body>
 <main>
+  <nav class="tabs" aria-label="Main">
+    <a href="index.html" aria-current="page">Home</a>
+    <a href="games.html">Live Games</a>
+  </nav>
+
   <header>
     <h1>Civ4Fans</h1>
     <p class="tagline">A launcher with lobby chat for Civilization IV, and home of the Beyond the Game mod.</p>
@@ -126,7 +137,6 @@
 
   <footer>
     <p class="status" id="status">No games reported yet.</p>
-    <p><a href="games.html">Follow games</a></p>
     <p>Made by NicoPenny</p>
     <p><a href="https://discord.gg/GtBQZwr">Feedback and games on Beyond The Game Discord</a></p>
   </footer>
