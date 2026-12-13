@@ -2,4 +2,4 @@ Civ4Fans=2.48a
 Civ4BeyondSword=3.19
 AncientWars=2.00
 BeyondTheQoL=2.48
-BeyondTheGame=2.49
+BeyondTheGame=2.48
