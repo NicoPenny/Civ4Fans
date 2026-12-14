@@ -10,7 +10,6 @@
   :root {
     --bg: #191d24;
     --panel: #2b3039;
-    --panel-hover: #39404b;
     --gold: #c49e52;
     --gold-light: #ebc570;
     --gold-dark: #a68446;
@@ -34,10 +33,10 @@
     line-height: 1.5;
     background: radial-gradient(ellipse at top, #262c36 0%, var(--bg) 55%);
   }
-  main { max-width: 78rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem; }
+  main { max-width: 110rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem; }
   a { color: var(--gold-light); }
   a:hover { color: var(--text); }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, th:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
 
   .tabs { display: flex; gap: 1.5rem; margin: 0 0 1.25rem; font-size: .95rem; }
   .tabs a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
@@ -55,67 +54,83 @@
     filter: drop-shadow(0 2px 0 #5c3714);
     display: inline-block;
   }
-  .hairline { height: 1px; margin: 0 0 1.1rem; background: linear-gradient(90deg, var(--gold), transparent); }
+  .hairline { height: 1px; margin: 0 0 1.5rem; background: linear-gradient(90deg, var(--gold), transparent); }
+  .note { font-size: .86rem; color: var(--muted); margin: .6rem 0 0; }
+  .empty { text-align: center; padding: 2rem 1rem; background: var(--panel); border: 1px solid var(--gold); border-radius: 3px; }
+  .error { color: var(--title); }
 
-  .box {
-    background: var(--panel);
-    border: 1px solid var(--gold);
-    border-left-width: 5px;
-    border-radius: 3px;
-    padding: .85rem 1.1rem;
-    margin-bottom: .9rem;
+  /* ---------- a game block: one hue per game, set from the game id (--h) ---------- */
+  .block {
+    --edge:  hsl(var(--h) 55% 50%);
+    --ttl:   hsl(var(--h) 75% 80%);
+    --lbl:   hsl(var(--h) 22% 72%);
+    --rule:  hsl(var(--h) 40% 48% / .38);
+    --hover: hsl(var(--h) 32% 27%);
+    --cell:  hsl(var(--h) 32% 18%);
+    background: var(--cell);
+    border: 1px solid var(--edge);
+    border-left: 9px solid var(--edge);
+    border-radius: 4px;
+    padding: 1.2rem 1.5rem 1.4rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, .35);
   }
+  /* first line: the title and everything we know about the game (no player names) */
+  .titleline {
+    list-style: none; cursor: pointer;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.6rem;
+    padding-bottom: .9rem; margin-bottom: .6rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .titleline::-webkit-details-marker { display: none; }
+  details.block > summary.titleline::before { content: "\25B8"; color: var(--edge); margin-right: -1rem; font-size: 1.1rem; }
+  details.block[open] > summary.titleline::before { content: "\25BE"; }
+  .block:not(details) > .titleline { cursor: default; }
   h2 {
     margin: 0;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.35rem;
-    color: var(--title);
+    font-size: 1.75rem;
+    line-height: 1.2;
+    color: var(--ttl);
   }
-  h3 {
-    margin: 0 0 .5rem;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.05rem;
-    color: var(--title);
-  }
-  .head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; }
-  .meta { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; }
-  .note { font-size: .88rem; color: var(--muted); margin: .5rem 0 0; }
-  .empty { text-align: center; padding: 1.5rem 1rem; }
-  .error { color: var(--title); }
+  h2 a { color: var(--ttl); text-decoration: none; }
+  h2 a:hover { color: #fff; text-decoration: underline; }
+  h3 { margin: 0 0 .6rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: var(--ttl); }
+  .fact { font-size: .93rem; color: var(--text); white-space: nowrap; }
+  .fact i { font-style: normal; color: var(--lbl); margin-right: .35rem; }
+  .fact.turn { font-weight: 700; }
 
-  .badge { font-size: .78rem; border: 1px solid var(--gold-dark); border-radius: 3px; padding: 0 .45rem; color: var(--muted); white-space: nowrap; }
-  .badge.live { background: var(--gold-light); border-color: var(--gold-light); color: var(--bg); font-weight: 700; }
+  .badge { font-size: .8rem; border: 1px solid var(--edge); border-radius: 3px; padding: 0 .5rem; color: var(--lbl); white-space: nowrap; }
+  .badge.live { background: var(--edge); border-color: var(--edge); color: #14171c; font-weight: 700; }
 
-  /* dense tables */
+  /* one line per player */
   .table-wrap { overflow-x: auto; }
-  table.grid { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
-  .grid th, .grid td { padding: .28rem .55rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-  .grid th { color: var(--muted); font-weight: 700; font-size: .8rem; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+  .grid th, .grid td { padding: .5rem .45rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+  .grid th { color: var(--lbl); font-weight: 700; font-size: .8rem; }
   .grid th.sortable { cursor: pointer; user-select: none; }
-  .grid th.sortable:hover { color: var(--gold-light); }
+  .grid th.sortable:hover { color: var(--ttl); }
   .grid th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .65rem; }
   .grid th[aria-sort="descending"]::after { content: " \25BC"; font-size: .65rem; }
   .grid .num { text-align: right; }
   .grid tbody tr:last-child td { border-bottom: 0; }
-  .grid tbody tr:hover td { background: var(--panel-hover); }
-  .grid td.top { color: var(--gold-light); font-weight: 700; }
-  .grid td.dim, .grid tr.out td, .grid tr.dim td { color: var(--muted); }
-  .grid td.clip { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
-  .grid .first { position: sticky; left: 0; background: var(--panel); }
-  .grid tbody tr:hover .first { background: var(--panel-hover); }
-  tr.click { cursor: pointer; }
-  .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .45rem; vertical-align: -1px; }
+  .grid tbody tr:hover td { background: var(--hover); }
+  .grid td.top { color: var(--ttl); font-weight: 700; }
+  .grid td.dim, .grid tr.out td { color: var(--lbl); }
+  .grid .first { position: sticky; left: 0; background: var(--cell); font-weight: 700; }
+  .grid tbody tr:hover .first { background: var(--hover); }
+  .swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; margin-right: .5rem; vertical-align: -1px; }
 
-  .metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem; }
+  .metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem; }
   .metrics button {
-    font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer;
-    background: transparent; color: var(--btn-text);
-    border: 1px solid var(--gold-dark); border-radius: 3px; padding: .2rem .75rem;
+    font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+    background: transparent; color: var(--text);
+    border: 1px solid var(--edge); border-radius: 3px; padding: .25rem .8rem;
   }
-  .metrics button:hover { background: var(--btn-hover); }
-  .metrics button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn-border); color: #fff3d6; }
+  .metrics button:hover { background: var(--hover); }
+  .metrics button[aria-pressed="true"] { background: var(--edge); color: #14171c; }
   .chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
-  .readout { min-height: 2.6rem; margin: .4rem 0 0; font-size: .88rem; }
+  .readout { min-height: 2.6rem; margin: .5rem 0 0; font-size: .9rem; }
   .readout .item { display: inline-block; margin-right: 1rem; white-space: nowrap; }
 
   footer { margin-top: 2rem; text-align: center; font-size: .88rem; color: var(--muted); }
@@ -148,9 +163,10 @@
   var API = "https://nicopenny.pythonanywhere.com";
   var REFRESH_MS = 30000;
 
-  var COLORS = ["#ebc570", "#6fb7e9", "#e2776b", "#7fcf8a", "#b58be0", "#e09a52", "#5fd0c4", "#d6d6d6"];
+  // One hue per game block (degrees on the colour wheel). Games take them in turn, so a game keeps its colour and neighbours differ.
+  var HUES = [40, 205, 355, 145, 275, 22, 175, 320];
+  var COLORS = ["#ebc570", "#6fb7e9", "#e2776b", "#7fcf8a", "#b58be0", "#e09a52", "#5fd0c4", "#d6d6d6"];  // player swatches / chart lines
 
-  // Chart metrics
   var METRICS = [
     { key: "score",       label: "Score" },
     { key: "cities",      label: "Cities" },
@@ -161,14 +177,17 @@
     { key: "cities_lost", label: "Cities lost" }
   ];
 
-  // Player table columns, in display order.
-  //  num: right-aligned number   best: highlight the highest value   dim: muted text   clip: long text
+  // One line per player. Every attribute we hold for a player is a column.
+  //  num: right-aligned number   best: highlight the highest value in the game   date: a timestamp
   var COLS = [
-    { k: "name",         label: "Player",       first: true },
-    { k: "civ",          label: "Civ" },
-    { k: "leader",       label: "Leader" },
+    { k: "name",         label: "Player",       first: true, w: 9 },
+    { k: "idx",          label: "Slot",         num: true },
+    { k: "leader",       label: "Leader",       w: 7.5 },
+    { k: "traits",       label: "Traits",       w: 11 },
+    { k: "civ",          label: "Civ",          w: 6.5 },
     { k: "team",         label: "Team",         num: true },
-    { k: "type",         label: "Type" },
+    { k: "type",         label: "Type",         w: 4.5 },
+    { k: "turn",         label: "Turn",         num: true },
     { k: "score",        label: "Score",        num: true, best: true },
     { k: "cities",       label: "Cities",       num: true, best: true },
     { k: "cities_lost",  label: "Lost",         num: true },
@@ -178,14 +197,16 @@
     { k: "gnp",          label: "Commerce",     num: true, best: true },
     { k: "army",         label: "Army power",   num: true, best: true },
     { k: "golden_ages",  label: "Golden ages",  num: true, best: true },
-    { k: "tech",         label: "Researching" },
-    { k: "traits",       label: "Traits",       dim: true, clip: true }
+    { k: "tech",         label: "Researching",  w: 8 },
+    { k: "updated",      label: "Last update",  date: true, dim: true }
   ];
 
   var view = document.getElementById("view");
+  var overview = null;     // data for the live page
+  var detail = null;       // data for one game's page
   var metric = "score";
-  var sort = { key: null, dir: 1 };   // null = the game's own player order
-  var current = null;
+  var sorts = {};          // game id -> { key, dir }   (null key = the game's own player order)
+  var openState = {};      // game id -> true/false, remembers what you collapsed
 
   // ---------- helpers ----------
   function esc(s) {
@@ -198,8 +219,24 @@
     return Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 });
   }
   function when(iso) {
+    if (!iso) return "";
     var d = new Date(iso);
     return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+  }
+  function whenShort(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var today = new Date();
+    return d.toDateString() === today.toDateString()
+      ? d.toLocaleTimeString(undefined, { timeStyle: "short" })
+      : d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+  }
+  function hueFor(g) {
+    if (typeof g.seq === "number") return HUES[g.seq % HUES.length];   // creation order: neighbours always differ
+    var h = 0, s = String(g.id);
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return HUES[h % HUES.length];
   }
   function statusLabel(s) { return s === "live" ? "Live" : s === "finished" ? "Finished" : "Idle"; }
   function badge(s) { return '<span class="badge ' + (s === "live" ? "live" : "") + '">' + statusLabel(s) + '</span>'; }
@@ -210,86 +247,39 @@
     });
   }
   function showError() {
-    view.innerHTML = '<section class="box empty"><p class="error">The game server did not answer. Check your connection and try again in a minute.</p></section>';
+    view.innerHTML = '<p class="empty error">The game server did not answer. Check your connection and try again in a minute.</p>';
   }
   function gameTitle(g) { return g.name ? g.name : "Unnamed game (id " + g.id + ")"; }
   function hashId() { return decodeURIComponent(location.hash.replace(/^#/, "")); }
+  function traitText(t) { return String(t || "").split(/\s+/).filter(Boolean).join(", "); }
 
-  // ---------- games list ----------
-  function showList() {
-    current = null;
-    get("/api/games").then(function (games) {
-      if (!games.length) {
-        view.innerHTML = '<section class="box empty"><h2>No games yet</h2><p>Games appear here once a player starts one with the monitor on.</p></section>';
-        return;
-      }
-      var rows = games.map(function (g) {
-        var id = encodeURIComponent(g.id);
-        var who = g.players.map(function (p) { return esc(p.name); }).join(", ");
-        var turn = g.last_turn != null ? g.last_turn + (g.max_turns ? " / " + g.max_turns : "") : "-";
-        return '<tr class="click' + (g.status === "stale" ? " dim" : "") + '" data-id="' + esc(id) + '">' +
-          '<td class="first">' + badge(g.status) + '</td>' +
-          '<td><a href="#' + esc(id) + '">' + esc(gameTitle(g)) + '</a></td>' +
-          '<td class="num">' + turn + '</td>' +
-          '<td>' + esc(g.map || "-") + '</td>' +
-          '<td>' + esc(g.speed || "-") + '</td>' +
-          '<td>' + esc(g.era || "-") + '</td>' +
-          '<td class="clip">' + (who || "-") + '</td>' +
-          '<td>' + esc(when(g.first_seen)) + '</td></tr>';
-      }).join("");
-      view.innerHTML = '<section class="box"><div class="table-wrap"><table class="grid"><thead><tr>' +
-        '<th class="first">Status</th><th>Game</th><th class="num">Turn</th><th>Map</th><th>Speed</th><th>Era</th><th>Players</th><th>Started</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table></div></section>';
-
-      view.querySelector("tbody").addEventListener("click", function (e) {
-        if (e.target.closest("a")) return;
-        var tr = e.target.closest("tr");
-        if (tr) location.hash = tr.getAttribute("data-id");
-      });
-    }).catch(showError);
+  // title line: the game name, then everything we hold about the game (never the player names)
+  function facts(g) {
+    var f = [];
+    function add(label, value, cls) {
+      if (value == null || value === "") return;
+      f.push('<span class="fact ' + (cls || "") + '"><i>' + label + '</i>' + esc(value) + '</span>');
+    }
+    add("Turn", g.last_turn != null ? g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "none yet", "turn");
+    add("Map", g.map);
+    add("Speed", g.speed);
+    add("Era", g.era);
+    add("Mod", g.mod);
+    add("Reporting", g.reporting_type);
+    add("City elimination", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim));
+    add("Start turn", g.start_turn);
+    add("Played", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "");
+    add("Started", when(g.first_seen));
+    add("Last update", when(g.last_seen));
+    add("Closed", when(g.closed_at));
+    add("Game ID", g.id);
+    return f.join("");
   }
 
-  // ---------- one game ----------
-  function showGame(id) {
-    get("/api/games/" + encodeURIComponent(id)).then(function (data) {
-      current = data;
-      renderGame();
-    }).catch(showError);
-  }
+  // ---------- the player lines ----------
+  function playersTable(gid, rows) {
+    var sort = sorts[gid] || { key: null, dir: 1 };
 
-  function buildRows(d) {
-    var latest = {};
-    d.stats.forEach(function (s) { latest[s.idx] = s; });      // stats arrive sorted by turn
-    return d.players.map(function (p) {
-      var s = latest[p.idx] || {};
-      return {
-        idx: p.idx, name: p.name, civ: p.civ, leader: p.leader, team: p.team,
-        type: s.status || p.status, traits: p.traits,
-        score: s.score, cities: s.cities, cities_lost: s.cities_lost, cities_razed: s.cities_razed,
-        food: s.food, production: s.production, gnp: s.gnp, army: s.army,
-        golden_ages: s.golden_ages, tech: s.tech
-      };
-    });
-  }
-
-  function sortedRows(rows) {
-    if (!sort.key) return rows;
-    var col = COLS.filter(function (c) { return c.k === sort.key; })[0];
-    return rows.slice().sort(function (a, b) {
-      var x = a[sort.key], y = b[sort.key];
-      if (x == null && y == null) return 0;
-      if (x == null) return 1;
-      if (y == null) return -1;
-      if (col.num) return (Number(x) - Number(y)) * sort.dir;
-      return String(x).localeCompare(String(y)) * sort.dir;
-    });
-  }
-
-  function renderGame() {
-    var d = current, g = d.game;
-    var rows = buildRows(d);
-
-    // highest value per "best" column (ignoring eliminated players, and only if values differ)
     var top = {};
     COLS.forEach(function (c) {
       if (!c.best) return;
@@ -298,67 +288,104 @@
       if (vals.length > 1 && Math.max.apply(null, vals) > Math.min.apply(null, vals)) top[c.k] = Math.max.apply(null, vals);
     });
 
+    var ordered = rows;
+    if (sort.key) {
+      var col = COLS.filter(function (c) { return c.k === sort.key; })[0];
+      ordered = rows.slice().sort(function (a, b) {
+        var x = a[sort.key], y = b[sort.key];
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return (col.num ? Number(x) - Number(y) : String(x).localeCompare(String(y))) * sort.dir;
+      });
+    }
+
     var head = COLS.map(function (c) {
-      var sorted = sort.key === c.k ? (sort.dir === 1 ? "ascending" : "descending") : "none";
+      var s = sort.key === c.k ? (sort.dir === 1 ? "ascending" : "descending") : "none";
       return '<th class="sortable' + (c.num ? " num" : "") + (c.first ? " first" : "") + '" data-k="' + c.k +
-             '" aria-sort="' + sorted + '" tabindex="0">' + c.label + '</th>';
+             '" aria-sort="' + s + '" tabindex="0"' + (c.w ? ' style="min-width:' + c.w + 'rem"' : '') + '>' + c.label + '</th>';
     }).join("");
 
-    var body = sortedRows(rows).map(function (r) {
+    var body = ordered.map(function (r) {
       var out = r.type === "Eliminated";
       return '<tr' + (out ? ' class="out"' : '') + '>' + COLS.map(function (c) {
         var cls = [];
         if (c.num) cls.push("num");
         if (c.first) cls.push("first");
         if (c.dim) cls.push("dim");
-        if (c.clip) cls.push("clip");
         if (c.best && top[c.k] != null && Number(r[c.k]) === top[c.k] && !out) cls.push("top");
         var v = r[c.k], cell;
-        if (c.k === "name") cell = '<span class="swatch" style="background:' + COLORS[r.idx % COLORS.length] + '"></span>' + esc(v);
-        else if (c.num) cell = fmt(v);
-        else cell = esc(v == null || v === "" ? "-" : v);
-        return '<td' + (cls.length ? ' class="' + cls.join(" ") + '"' : '') + (c.clip ? ' title="' + esc(v) + '"' : '') + '>' + cell + '</td>';
+        if (c.k === "name") {
+          cell = '<span class="swatch" style="background:' + COLORS[r.idx % COLORS.length] + '"></span>' +
+                 (v ? esc(v) : "Unknown");
+        } else if (c.k === "traits") {
+          cell = esc(traitText(v) || "-");
+        } else if (c.date) {
+          cell = esc(whenShort(v) || "-");
+        } else if (c.num) {
+          cell = fmt(v);
+        } else {
+          cell = esc(v == null || v === "" ? "-" : v);
+        }
+        return '<td' + (cls.length ? ' class="' + cls.join(" ") + '"' : '') + '>' + cell + '</td>';
       }).join("") + '</tr>';
     }).join("");
 
-    var facts = [];
-    if (g.mod) facts.push(esc(g.mod));
-    [g.map, g.speed, g.era].forEach(function (x) { if (x) facts.push(esc(x)); });
-    facts.push(g.last_turn != null ? "Turn " + g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "No turn played yet");
-    if (g.minutes_played != null) facts.push(fmt(g.minutes_played) + " min played");
-    facts.push("Started " + esc(when(g.first_seen)));
+    return '<div class="table-wrap"><table class="grid"><thead><tr>' + head + '</tr></thead><tbody>' +
+           (body || '<tr><td colspan="' + COLS.length + '">No players reported yet.</td></tr>') + '</tbody></table></div>';
+  }
+
+  // ---------- live page: one coloured block per game ----------
+  function renderOverview() {
+    if (!overview.length) {
+      view.innerHTML = '<div class="empty"><h2>No games yet</h2><p>Games appear here once a player starts one with the monitor on.</p></div>';
+      return;
+    }
+    view.innerHTML = overview.map(function (item) {
+      var g = item.game;
+      var open = openState.hasOwnProperty(g.id) ? openState[g.id] : true;
+      return '<details class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '"' + (open ? " open" : "") + '>' +
+        '<summary class="titleline"><h2><a href="#' + esc(encodeURIComponent(g.id)) + '" title="Open the game page with charts">' +
+        esc(gameTitle(g)) + '</a></h2>' + badge(g.status) + facts(g) + '</summary>' +
+        playersTable(g.id, item.players) + '</details>';
+    }).join("") +
+    '<p class="note">Players show their last reported turn. Click a column to sort that game, again to reverse, once more to restore the game order. ' +
+    'The highest value in each column is highlighted. Click a game title for its charts.</p>';
+  }
+
+  function loadOverview() {
+    return get("/api/overview").then(function (data) { overview = data; renderOverview(); });
+  }
+
+  // ---------- one game's own page: same block plus charts ----------
+  function renderGame() {
+    var d = detail, g = d.game;
+    var latest = {};
+    d.stats.forEach(function (s) { latest[s.idx] = s; });
+    var slotMap = {};
+    d.players.forEach(function (p) { slotMap[p.idx] = p; });
+    d.stats.forEach(function (s) { if (!(s.idx in slotMap)) slotMap[s.idx] = { idx: s.idx }; });
+    var rows = Object.keys(slotMap).map(Number).sort(function (a, b) { return a - b; }).map(function (idx) {
+      var p = slotMap[idx], s = latest[idx] || {};
+      return {
+        idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team,
+        type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
+        cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
+        army: s.army, golden_ages: s.golden_ages, tech: s.tech, updated: s.updated
+      };
+    });
     var note = String(g.id) === "0"
       ? '<p class="note">These updates arrived without a start message, which usually means a loaded save game.</p>' : "";
 
     view.innerHTML =
-      '<section class="box"><div class="head-row"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) +
-        '<a href="#">All games</a></div>' +
-        '<p class="meta">' + facts.join(", ") + '</p>' + note + '</section>' +
-      '<section class="box"><div class="table-wrap"><table class="grid"><thead><tr>' + head + '</tr></thead><tbody>' +
-        (body || '<tr><td colspan="' + COLS.length + '">Players not reported yet.</td></tr>') + '</tbody></table></div>' +
-        '<p class="note">Latest turn reported. Click a column to sort, click again to reverse, once more to restore the game order. The highest value in each column is highlighted.</p></section>' +
-      '<section class="box"><h3>Turn by turn</h3><div class="metrics" id="metrics">' + METRICS.map(function (m) {
+      '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
+        '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
+        '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows) + '</section>' +
+      '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
+        METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
         }).join("") + '</div><div id="chartbox"></div><div class="readout" id="readout"></div></section>';
 
-    // sorting
-    var thead = view.querySelector("thead");
-    function sortBy(th) {
-      if (!th) return;
-      var key = th.getAttribute("data-k");
-      var col = COLS.filter(function (c) { return c.k === key; })[0];
-      var first = col.num ? -1 : 1;                       // numbers start high-to-low, text starts A-Z
-      if (sort.key !== key) { sort.key = key; sort.dir = first; }
-      else if (sort.dir === first) { sort.dir = -first; }
-      else { sort.key = null; sort.dir = 1; }
-      renderGame();
-    }
-    thead.addEventListener("click", function (e) { sortBy(e.target.closest("th")); });
-    thead.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sortBy(e.target.closest("th")); }
-    });
-
-    // chart metric buttons
     document.getElementById("metrics").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -371,6 +398,10 @@
     drawChart();
   }
 
+  function loadGame(id) {
+    return get("/api/games/" + encodeURIComponent(id)).then(function (data) { detail = data; renderGame(); });
+  }
+
   // ---------- chart (plain SVG, no libraries) ----------
   function niceStep(range) {
     var rough = range / 4, pow = Math.pow(10, Math.floor(Math.log(rough) / Math.LN10));
@@ -379,13 +410,17 @@
   }
 
   function drawChart() {
-    var d = current, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
+    var d = detail, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
     var m = METRICS.filter(function (x) { return x.key === metric; })[0];
 
-    var series = d.players.map(function (p) {
+    var slots = {};
+    d.players.forEach(function (p) { slots[p.idx] = p.name || ("Slot " + p.idx); });
+    d.stats.forEach(function (s) { if (!(s.idx in slots)) slots[s.idx] = "Slot " + s.idx; });
+
+    var series = Object.keys(slots).map(Number).sort(function (a, b) { return a - b; }).map(function (idx) {
       return {
-        p: p, color: COLORS[p.idx % COLORS.length],
-        pts: d.stats.filter(function (s) { return s.idx === p.idx && s[m.key] != null; })
+        name: slots[idx], color: COLORS[idx % COLORS.length],
+        pts: d.stats.filter(function (s) { return s.idx === idx && s[m.key] != null; })
                     .map(function (s) { return { t: s.turn, v: s[m.key] }; })
       };
     });
@@ -414,13 +449,13 @@
 
     var svg = '<svg class="chart" id="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(m.label) + ' by turn for each player">';
     for (var v = lo; v <= hi + step / 2; v += step) {
-      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(196,158,82,.22)"/>' +
-             '<text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="12" fill="#b2a489">' + esc(fmt(v)) + '</text>';
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="rgba(255,255,255,.14)"/>' +
+             '<text x="' + (L - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="12" fill="#c9c3b6">' + esc(fmt(v)) + '</text>';
     }
     var every = Math.max(1, Math.ceil(turns.length / 10));
     turns.forEach(function (t, i) {
       if (i % every === 0 || i === turns.length - 1) {
-        svg += '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#b2a489">' + t + '</text>';
+        svg += '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#c9c3b6">' + t + '</text>';
       }
     });
     series.forEach(function (s) {
@@ -431,14 +466,14 @@
         s.pts.forEach(function (pt) { svg += '<circle cx="' + X(pt.t) + '" cy="' + Y(pt.v) + '" r="3" fill="' + s.color + '"/>'; });
       }
     });
-    svg += '<line id="hov" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#ebc570" stroke-width="1" opacity="0"/></svg>';
+    svg += '<line id="hov" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#f0f0eb" stroke-width="1" opacity="0"/></svg>';
     box.innerHTML = svg;
 
     function show(t) {
       var html = '<strong>Turn ' + t + '</strong> ';
       series.forEach(function (s) {
         var pt = s.pts.filter(function (x) { return x.t === t; })[0];
-        if (pt) html += '<span class="item"><span class="swatch" style="background:' + s.color + '"></span>' + esc(s.p.name) + " " + esc(fmt(pt.v)) + '</span>';
+        if (pt) html += '<span class="item"><span class="swatch" style="background:' + s.color + '"></span>' + esc(s.name) + " " + esc(fmt(pt.v)) + '</span>';
       });
       readout.innerHTML = html;
     }
@@ -455,20 +490,43 @@
     el.addEventListener("pointerleave", function () { hov.setAttribute("opacity", "0"); show(tmax); });
   }
 
+  // ---------- interaction (one set of listeners on the page container) ----------
+  function sortClick(th) {
+    var host = th.closest("[data-id]");
+    if (!host) return;
+    var gid = host.getAttribute("data-id");
+    var key = th.getAttribute("data-k");
+    var col = COLS.filter(function (c) { return c.k === key; })[0];
+    var first = col.num ? -1 : 1;                       // numbers start high-to-low, text starts A-Z
+    var s = sorts[gid] || { key: null, dir: 1 };
+    if (s.key !== key) s = { key: key, dir: first };
+    else if (s.dir === first) s = { key: key, dir: -first };
+    else s = { key: null, dir: 1 };
+    sorts[gid] = s;
+    if (overview && !hashId()) renderOverview(); else if (detail) renderGame();
+  }
+  view.addEventListener("click", function (e) {
+    var th = e.target.closest("th.sortable");
+    if (th) sortClick(th);
+  });
+  view.addEventListener("keydown", function (e) {
+    var th = e.target.closest && e.target.closest("th.sortable");
+    if (th && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sortClick(th); }
+  });
+  view.addEventListener("toggle", function (e) {         // remember collapsed games across refreshes
+    var d = e.target;
+    if (d.matches && d.matches("details.block")) openState[d.getAttribute("data-id")] = d.open;
+  }, true);
+
   // ---------- routing and refresh ----------
   function route() {
     var id = hashId();
-    sort = { key: null, dir: 1 };
     window.scrollTo(0, 0);
-    if (id) showGame(id); else showList();
+    (id ? loadGame(id) : loadOverview()).catch(showError);
   }
   function refresh() {
     var id = hashId();
-    if (id) {
-      get("/api/games/" + encodeURIComponent(id)).then(function (data) { current = data; renderGame(); }).catch(function () {});
-    } else {
-      showList();
-    }
+    (id ? loadGame(id) : loadOverview()).catch(function () {});
   }
   window.addEventListener("hashchange", route);
   setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
