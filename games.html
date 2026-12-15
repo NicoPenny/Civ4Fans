@@ -24,7 +24,7 @@
     --line: rgba(196, 158, 82, .2);
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
+  html { background: var(--bg); font-size: 14px; }
   body {
     margin: 0;
     min-height: 100vh;
@@ -33,18 +33,18 @@
     line-height: 1.5;
     background: radial-gradient(ellipse at top, #262c36 0%, var(--bg) 55%);
   }
-  main { max-width: 110rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem; }
+  main { max-width: 140rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
   a { color: var(--gold-light); }
   a:hover { color: var(--text); }
   a:focus-visible, button:focus-visible, summary:focus-visible, th:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
 
-  .tabs { display: flex; gap: 1.5rem; margin: 0 0 1.25rem; font-size: .95rem; }
+  .tabs { display: flex; gap: 1.25rem; margin: 0 0 .9rem; font-size: .92rem; }
   .tabs a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
 
   h1 {
-    margin: 0 0 1rem;
+    margin: 0 0 .6rem;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(1.8rem, 6vw, 2.3rem);
+    font-size: clamp(1.6rem, 5vw, 1.9rem);
     line-height: 1.1;
     font-weight: 700;
     background: linear-gradient(#ffe191, #be7d23);
@@ -54,8 +54,8 @@
     filter: drop-shadow(0 2px 0 #5c3714);
     display: inline-block;
   }
-  .hairline { height: 1px; margin: 0 0 1.5rem; background: linear-gradient(90deg, var(--gold), transparent); }
-  .note { font-size: .86rem; color: var(--muted); margin: .6rem 0 0; }
+  .hairline { height: 1px; margin: 0 0 1rem; background: linear-gradient(90deg, var(--gold), transparent); }
+  .note { font-size: .8rem; color: var(--muted); margin: .5rem 0 0; }
   .empty { text-align: center; padding: 2rem 1rem; background: var(--panel); border: 1px solid var(--gold); border-radius: 3px; }
   .error { color: var(--title); }
 
@@ -69,45 +69,49 @@
     --cell:  hsl(var(--h) 32% 18%);
     background: var(--cell);
     border: 1px solid var(--edge);
-    border-left: 9px solid var(--edge);
+    border-left: 7px solid var(--edge);
     border-radius: 4px;
-    padding: 1.2rem 1.5rem 1.4rem;
-    margin-bottom: 1.75rem;
+    padding: .7rem 1rem .8rem;
+    margin-bottom: 1rem;
     box-shadow: 0 2px 14px rgba(0, 0, 0, .35);
   }
   /* first line: the title and everything we know about the game (no player names) */
   .titleline {
     list-style: none; cursor: pointer;
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.6rem;
-    padding-bottom: .9rem; margin-bottom: .6rem;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem;
+    padding-bottom: .5rem; margin-bottom: .25rem;
     border-bottom: 1px solid var(--rule);
   }
   .titleline::-webkit-details-marker { display: none; }
-  details.block > summary.titleline::before { content: "\25B8"; color: var(--edge); margin-right: -1rem; font-size: 1.1rem; }
+  details.block > summary.titleline::before { content: "\25B8"; color: var(--edge); margin-right: -.4rem; font-size: 1rem; }
   details.block[open] > summary.titleline::before { content: "\25BE"; }
   .block:not(details) > .titleline { cursor: default; }
   h2 {
     margin: 0;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.75rem;
+    font-size: 1.3rem;
     line-height: 1.2;
     color: var(--ttl);
+    white-space: nowrap;
+  }
+  @media (min-width: 1000px) {
+    .titleline { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   }
   h2 a { color: var(--ttl); text-decoration: none; }
   h2 a:hover { color: #fff; text-decoration: underline; }
   h3 { margin: 0 0 .6rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: var(--ttl); }
-  .fact { font-size: .93rem; color: var(--text); white-space: nowrap; }
-  .fact i { font-style: normal; color: var(--lbl); margin-right: .35rem; }
+  .fact { font-size: .8rem; color: var(--text); white-space: nowrap; }
+  .fact i { font-style: normal; color: var(--lbl); margin-right: .25rem; }
   .fact.turn { font-weight: 700; }
 
-  .badge { font-size: .8rem; border: 1px solid var(--edge); border-radius: 3px; padding: 0 .5rem; color: var(--lbl); white-space: nowrap; }
+  .badge { font-size: .72rem; border: 1px solid var(--edge); border-radius: 3px; padding: 0 .4rem; color: var(--lbl); white-space: nowrap; }
   .badge.live { background: var(--edge); border-color: var(--edge); color: #14171c; font-weight: 700; }
 
   /* one line per player */
   .table-wrap { overflow-x: auto; }
-  table.grid { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
-  .grid th, .grid td { padding: .5rem .45rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
-  .grid th { color: var(--lbl); font-weight: 700; font-size: .8rem; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .grid th, .grid td { padding: .28rem .35rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+  .grid th { color: var(--lbl); font-weight: 700; font-size: .74rem; }
   .grid th.sortable { cursor: pointer; user-select: none; }
   .grid th.sortable:hover { color: var(--ttl); }
   .grid th[aria-sort="ascending"]::after { content: " \25B2"; font-size: .65rem; }
@@ -119,21 +123,21 @@
   .grid td.dim, .grid tr.out td { color: var(--lbl); }
   .grid .first { position: sticky; left: 0; background: var(--cell); font-weight: 700; }
   .grid tbody tr:hover .first { background: var(--hover); }
-  .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin-right: .5rem; vertical-align: -2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+  .swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; margin-right: .5rem; vertical-align: -2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
 
   .metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem; }
   .metrics button {
-    font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+    font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
     background: transparent; color: var(--text);
     border: 1px solid var(--edge); border-radius: 3px; padding: .25rem .8rem;
   }
   .metrics button:hover { background: var(--hover); }
   .metrics button[aria-pressed="true"] { background: var(--edge); color: #14171c; }
   .chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
-  .readout { min-height: 2.6rem; margin: .5rem 0 0; font-size: .9rem; }
+  .readout { min-height: 2.2rem; margin: .4rem 0 0; font-size: .85rem; }
   .readout .item { display: inline-block; margin-right: 1rem; white-space: nowrap; }
 
-  footer { margin-top: 2rem; text-align: center; font-size: .88rem; color: var(--muted); }
+  footer { margin-top: 1.25rem; text-align: center; font-size: .8rem; color: var(--muted); }
   footer p { margin: 0 0 .3rem; }
 </style>
 </head>
@@ -180,11 +184,11 @@
   // One line per player. Every attribute we hold for a player is a column.
   //  num: right-aligned number   best: highlight the highest value in the game   date: a timestamp
   var COLS = [
-    { k: "name",         label: "Player",       first: true, w: 9 },
+    { k: "name",         label: "Player",       first: true, w: 8 },
     { k: "idx",          label: "Slot",         num: true },
-    { k: "leader",       label: "Leader",       w: 7.5 },
-    { k: "traits",       label: "Traits",       w: 11 },
-    { k: "civ",          label: "Civ",          w: 6.5 },
+    { k: "leader",       label: "Leader",       w: 6.5 },
+    { k: "traits",       label: "Traits",       w: 10 },
+    { k: "civ",          label: "Civ",          w: 5.5 },
     { k: "team",         label: "Team",         num: true },
     { k: "type",         label: "Type",         w: 4.5 },
     { k: "turn",         label: "Turn",         num: true },
@@ -197,7 +201,7 @@
     { k: "gnp",          label: "Commerce",     num: true, best: true },
     { k: "army",         label: "Army power",   num: true, best: true },
     { k: "golden_ages",  label: "Golden ages",  num: true, best: true },
-    { k: "tech",         label: "Researching",  w: 8 },
+    { k: "tech",         label: "Researching",  w: 7 },
     { k: "updated",      label: "Last update",  date: true, dim: true }
   ];
 
@@ -269,23 +273,23 @@
   // title line: the game name, then everything we hold about the game (never the player names)
   function facts(g) {
     var f = [];
-    function add(label, value, cls) {
+    function add(label, value, cls, hint) {
       if (value == null || value === "") return;
-      f.push('<span class="fact ' + (cls || "") + '"><i>' + label + '</i>' + esc(value) + '</span>');
+      f.push('<span class="fact ' + (cls || "") + '"' + (hint ? ' title="' + hint + '"' : '') + '>' +
+             (label ? '<i>' + label + '</i>' : '') + esc(value) + '</span>');
     }
     add("Turn", g.last_turn != null ? g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "none yet", "turn");
-    add("Map", g.map);
-    add("Speed", g.speed);
-    add("Era", g.era);
-    add("Mod", g.mod);
-    add("Reporting", g.reporting_type);
-    add("City elimination", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim));
+    add("", g.map, "", "Map");
+    add("", g.speed, "", "Game speed");
+    add("", g.era, "", "Starting era");
+    add("", g.mod, "", "Mod and version");
+    add("City elim.", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim));
     add("Start turn", g.start_turn);
-    add("Played", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "");
-    add("Started", when(g.first_seen));
-    add("Last update", when(g.last_seen));
-    add("Closed", when(g.closed_at));
-    add("Game ID", g.id);
+    add("", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "", "", "Time played");
+    add("Started", whenShort(g.first_seen));
+    add("Updated", whenShort(g.last_seen));
+    add("Closed", whenShort(g.closed_at));
+    add("ID", g.id);
     return f.join("");
   }
 
