@@ -118,6 +118,7 @@
   .grid th[aria-sort="descending"]::after { content: " \25BC"; font-size: .65rem; }
   .grid .num { text-align: right; }
   .grid tbody tr:last-child td { border-bottom: 0; }
+  .grid tr.teamstart td { border-top: 2px solid var(--edge); }
   .grid tbody tr:hover td { background: var(--hover); }
   .grid td.top { color: var(--ttl); font-weight: 700; }
   .grid td.dim, .grid tr.out td { color: var(--lbl); }
@@ -185,7 +186,7 @@
   //  num: right-aligned number   best: highlight the highest value in the game   date: a timestamp
   var COLS = [
     { k: "name",         label: "Player",       first: true, w: 8 },
-    { k: "idx",          label: "Slot",         num: true },
+    { k: "idx",          label: "ID",           num: true },
     { k: "leader",       label: "Leader",       w: 6.5 },
     { k: "traits",       label: "Traits",       w: 10 },
     { k: "civ",          label: "Civ",          w: 5.5 },
@@ -255,6 +256,12 @@
       return (n < 16 ? "0" : "") + n.toString(16);
     }).join("");
   }
+  // Turns are shown counted from the start of the game: the first turn is 0.
+  // (reported game turn minus the start turn, like the game's own elapsed-turns counter)
+  function relTurn(turn, start) {
+    if (turn == null) return null;
+    return start == null ? turn : turn - start;
+  }
   function statusLabel(s) { return s === "live" ? "Live" : s === "finished" ? "Finished" : "Idle"; }
   function badge(s) { return '<span class="badge ' + (s === "live" ? "live" : "") + '">' + statusLabel(s) + '</span>'; }
   function get(path) {
@@ -278,23 +285,51 @@
       f.push('<span class="fact ' + (cls || "") + '"' + (hint ? ' title="' + hint + '"' : '') + '>' +
              (label ? '<i>' + label + '</i>' : '') + esc(value) + '</span>');
     }
-    add("Turn", g.last_turn != null ? g.last_turn + (g.max_turns ? " of " + g.max_turns : "") : "none yet", "turn");
-    add("", g.map, "", "Map");
-    add("", g.speed, "", "Game speed");
-    add("", g.era, "", "Starting era");
-    add("", g.mod, "", "Mod and version");
-    add("City elim.", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim));
-    add("Start turn", g.start_turn);
-    add("", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "", "", "Time played");
+    var cur = g.last_turn != null ? relTurn(g.last_turn, g.start_turn) : (g.start_turn != null ? 0 : null);
+    add("Turn", cur == null ? "none yet" : cur + (g.max_turns ? "/" + g.max_turns : ""), "turn", "Turns played, counted from the start of the game (first turn = 0), out of the turn limit");
+    add("Map", g.map);
+    add("Speed", g.speed);
+    add("Era", g.era);
+    add("Mod", g.mod);
+    add("City elim.", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim), "", "City elimination limit");
+    add("Start turn", g.start_turn, "", "Game turn the game started on (above 0 for era starts)");
+    add("Played", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "");
+    add("Game ID", g.id);
     add("Started", whenShort(g.first_seen));
-    add("Updated", whenShort(g.last_seen));
     add("Closed", whenShort(g.closed_at));
-    add("ID", g.id);
+    add("Updated", whenShort(g.last_seen));
     return f.join("");
   }
 
+  // Default order: teams ranked by team score (sum of their players' scores), team members kept together,
+  // best player first inside a team. Rows that start a new team get a line above them (only if some team has 2+ players).
+  function rankByTeam(rows) {
+    var teams = {};
+    rows.forEach(function (r) {
+      var key = (r.team == null || r.team === "") ? "slot" + r.idx : "team" + r.team;
+      var t = teams[key] || (teams[key] = { score: 0, rows: [], first: r.idx });
+      t.score += Number(r.score) || 0;
+      t.rows.push(r);
+      if (r.idx < t.first) t.first = r.idx;
+    });
+    var list = Object.keys(teams).map(function (k) { return teams[k]; });
+    list.sort(function (a, b) { return (b.score - a.score) || (a.first - b.first); });
+    var hasTeams = list.some(function (t) { return t.rows.length > 1; });
+    var out = [];
+    list.forEach(function (t, i) {
+      t.rows.sort(function (a, b) { return ((Number(b.score) || 0) - (Number(a.score) || 0)) || (a.idx - b.idx); });
+      t.rows.forEach(function (r, j) {
+        var copy = {};
+        for (var k in r) copy[k] = r[k];
+        copy.teamStart = hasTeams && j === 0 && i > 0;
+        out.push(copy);
+      });
+    });
+    return out;
+  }
+
   // ---------- the player lines ----------
-  function playersTable(gid, rows) {
+  function playersTable(gid, rows, start) {
     var sort = sorts[gid] || { key: null, dir: 1 };
 
     var top = {};
@@ -305,7 +340,7 @@
       if (vals.length > 1 && Math.max.apply(null, vals) > Math.min.apply(null, vals)) top[c.k] = Math.max.apply(null, vals);
     });
 
-    var ordered = rows;
+    var ordered = rankByTeam(rows);        // default: best team first, team members together, best player first
     if (sort.key) {
       var col = COLS.filter(function (c) { return c.k === sort.key; })[0];
       ordered = rows.slice().sort(function (a, b) {
@@ -325,7 +360,8 @@
 
     var body = ordered.map(function (r) {
       var out = r.type === "Eliminated";
-      return '<tr' + (out ? ' class="out"' : '') + '>' + COLS.map(function (c) {
+      var trCls = (out ? "out " : "") + (r.teamStart ? "teamstart" : "");
+      return '<tr' + (trCls ? ' class="' + trCls + '"' : '') + '>' + COLS.map(function (c) {
         var cls = [];
         if (c.num) cls.push("num");
         if (c.first) cls.push("first");
@@ -335,6 +371,14 @@
         if (c.k === "name") {
           cell = '<span class="swatch" style="background:' + playerColor(r.color, r.idx) + '"></span>' +
                  (v ? esc(v) : "Unknown");
+        } else if (c.k === "civ") {
+          cell = '<span style="color:' + lineColor(playerColor(r.color, r.idx)) + '">' + esc(v == null || v === "" ? "-" : v) + '</span>';
+        } else if (c.k === "idx") {
+          cell = String(Number(v) + 1);                      // shown from 1, never 0
+        } else if (c.k === "team") {
+          cell = (v == null || v === "") ? "-" : String(Number(v) + 1);
+        } else if (c.k === "turn") {
+          cell = fmt(relTurn(v, start));
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
         } else if (c.date) {
@@ -364,10 +408,10 @@
       return '<details class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '"' + (open ? " open" : "") + '>' +
         '<summary class="titleline"><h2><a href="#' + esc(encodeURIComponent(g.id)) + '" title="Open the game page with charts">' +
         esc(gameTitle(g)) + '</a></h2>' + badge(g.status) + facts(g) + '</summary>' +
-        playersTable(g.id, item.players) + '</details>';
+        playersTable(g.id, item.players, g.start_turn) + '</details>';
     }).join("") +
-    '<p class="note">Players show their last reported turn. Click a column to sort that game, again to reverse, once more to restore the game order. ' +
-    'The highest value in each column is highlighted. Click a game title for its charts.</p>';
+    '<p class="note">Teams are ranked by team score and kept together, best player first. Numbers are from each player\'s last report; turns count from the start of the game (first turn = 0). ' +
+    'Click a column to sort that game (this ignores teams), again to reverse, once more to return to the team ranking. The highest value in each column is highlighted. Click a game title for its charts.</p>';
   }
 
   function loadOverview() {
@@ -397,7 +441,7 @@
     view.innerHTML =
       '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
         '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
-        '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows) + '</section>' +
+        '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
       '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
@@ -430,6 +474,8 @@
     var d = detail, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
     var m = METRICS.filter(function (x) { return x.key === metric; })[0];
 
+    var start = d.game.start_turn;
+    function tn(t) { return relTurn(t, start); }
     var slots = {}, slotColor = {};
     d.players.forEach(function (p) { slots[p.idx] = p.name || ("Slot " + p.idx); slotColor[p.idx] = p.color; });
     d.stats.forEach(function (s) { if (!(s.idx in slots)) slots[s.idx] = "Slot " + s.idx; });
@@ -472,7 +518,7 @@
     var every = Math.max(1, Math.ceil(turns.length / 10));
     turns.forEach(function (t, i) {
       if (i % every === 0 || i === turns.length - 1) {
-        svg += '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#c9c3b6">' + t + '</text>';
+        svg += '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#c9c3b6">' + tn(t) + '</text>';
       }
     });
     series.forEach(function (s) {
@@ -487,7 +533,7 @@
     box.innerHTML = svg;
 
     function show(t) {
-      var html = '<strong>Turn ' + t + '</strong> ';
+      var html = '<strong>Turn ' + tn(t) + '</strong> ';
       series.forEach(function (s) {
         var pt = s.pts.filter(function (x) { return x.t === t; })[0];
         if (pt) html += '<span class="item"><span class="swatch" style="background:' + s.color + '"></span>' + esc(s.name) + " " + esc(fmt(pt.v)) + '</span>';
