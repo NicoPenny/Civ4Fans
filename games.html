@@ -119,7 +119,7 @@
   .grid td.dim, .grid tr.out td { color: var(--lbl); }
   .grid .first { position: sticky; left: 0; background: var(--cell); font-weight: 700; }
   .grid tbody tr:hover .first { background: var(--hover); }
-  .swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; margin-right: .5rem; vertical-align: -1px; }
+  .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin-right: .5rem; vertical-align: -2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
 
   .metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem; }
   .metrics button {
@@ -238,6 +238,19 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return HUES[h % HUES.length];
   }
+  // The player's colour comes from the game ('#rrggbb'). Only a strict #rrggbb is ever used in styling.
+  function isHex(s) { return typeof s === "string" && /^#[0-9a-fA-F]{6}$/.test(s); }
+  function playerColor(color, idx) { return isHex(color) ? color : COLORS[idx % COLORS.length]; }
+  // For chart lines only: a very dark colour is lifted toward white so the line stays visible on the dark page.
+  function lineColor(hex) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+    var lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    if (lum >= 0.35) return hex;
+    return "#" + c.map(function (v) {
+      var n = Math.round(v + (255 - v) * 0.5);
+      return (n < 16 ? "0" : "") + n.toString(16);
+    }).join("");
+  }
   function statusLabel(s) { return s === "live" ? "Live" : s === "finished" ? "Finished" : "Idle"; }
   function badge(s) { return '<span class="badge ' + (s === "live" ? "live" : "") + '">' + statusLabel(s) + '</span>'; }
   function get(path) {
@@ -316,7 +329,7 @@
         if (c.best && top[c.k] != null && Number(r[c.k]) === top[c.k] && !out) cls.push("top");
         var v = r[c.k], cell;
         if (c.k === "name") {
-          cell = '<span class="swatch" style="background:' + COLORS[r.idx % COLORS.length] + '"></span>' +
+          cell = '<span class="swatch" style="background:' + playerColor(r.color, r.idx) + '"></span>' +
                  (v ? esc(v) : "Unknown");
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
@@ -368,7 +381,7 @@
     var rows = Object.keys(slotMap).map(Number).sort(function (a, b) { return a - b; }).map(function (idx) {
       var p = slotMap[idx], s = latest[idx] || {};
       return {
-        idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team,
+        idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team, color: p.color,
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
         army: s.army, golden_ages: s.golden_ages, tech: s.tech, updated: s.updated
@@ -413,13 +426,13 @@
     var d = detail, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
     var m = METRICS.filter(function (x) { return x.key === metric; })[0];
 
-    var slots = {};
-    d.players.forEach(function (p) { slots[p.idx] = p.name || ("Slot " + p.idx); });
+    var slots = {}, slotColor = {};
+    d.players.forEach(function (p) { slots[p.idx] = p.name || ("Slot " + p.idx); slotColor[p.idx] = p.color; });
     d.stats.forEach(function (s) { if (!(s.idx in slots)) slots[s.idx] = "Slot " + s.idx; });
 
     var series = Object.keys(slots).map(Number).sort(function (a, b) { return a - b; }).map(function (idx) {
       return {
-        name: slots[idx], color: COLORS[idx % COLORS.length],
+        name: slots[idx], color: lineColor(playerColor(slotColor[idx], idx)),
         pts: d.stats.filter(function (s) { return s.idx === idx && s[m.key] != null; })
                     .map(function (s) { return { t: s.turn, v: s[m.key] }; })
       };
