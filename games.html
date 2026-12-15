@@ -186,6 +186,7 @@
   //  num: right-aligned number   best: highlight the highest value in the game   date: a timestamp
   var COLS = [
     { k: "name",         label: "Player",       first: true, w: 8 },
+    { k: "rank",         label: "Rank",         num: true, nosort: true, hint: "Rank of the player's team in the current order" },
     { k: "idx",          label: "ID",           num: true },
     { k: "leader",       label: "Leader",       w: 6.5 },
     { k: "traits",       label: "Traits",       w: 10 },
@@ -193,6 +194,7 @@
     { k: "team",         label: "Team",         num: true },
     { k: "type",         label: "Type",         w: 4.5 },
     { k: "turn",         label: "Turn",         num: true },
+    { k: "teamscore",    label: "Team score",   num: true, teamOnly: true, hint: "Total score of the player's team" },
     { k: "score",        label: "Score",        num: true, best: true },
     { k: "cities",       label: "Cities",       num: true, best: true },
     { k: "cities_lost",  label: "Lost",         num: true },
@@ -301,27 +303,59 @@
     return f.join("");
   }
 
-  // Default order: teams ranked by team score (sum of their players' scores), team members kept together,
-  // best player first inside a team. Rows that start a new team get a line above them (only if some team has 2+ players).
-  function rankByTeam(rows) {
-    var teams = {};
+  // Stats that add up across a team: a team's value for these columns is the total of its players.
+  var ADDITIVE = { score: 1, cities: 1, cities_lost: 1, cities_razed: 1, food: 1, production: 1, gnp: 1, army: 1, golden_ages: 1 };
+
+  function teamKey(r) { return (r.team == null || r.team === "") ? "slot" + r.idx : "team" + r.team; }
+  function hasTeamMates(rows) {
+    var seen = {};
+    return rows.some(function (r) { var k = teamKey(r); if (seen[k]) return true; seen[k] = true; return false; });
+  }
+
+  // Teams always stay together. They are ranked by the column you sort on (the team total for stats that add up,
+  // otherwise by the team's first player in that order). With no sort chosen it is the team score, best first.
+  // Rank is the team's position in the order shown, so it always reads 1, 2, 3 from the top.
+  function arrange(rows, sort) {
+    var groups = {}, list = [];
     rows.forEach(function (r) {
-      var key = (r.team == null || r.team === "") ? "slot" + r.idx : "team" + r.team;
-      var t = teams[key] || (teams[key] = { score: 0, rows: [], first: r.idx });
-      t.score += Number(r.score) || 0;
-      t.rows.push(r);
-      if (r.idx < t.first) t.first = r.idx;
+      var k = teamKey(r);
+      if (!groups[k]) { groups[k] = { rows: [], first: r.idx, score: 0 }; list.push(groups[k]); }
+      var g = groups[k];
+      g.rows.push(r);
+      g.score += Number(r.score) || 0;
+      if (r.idx < g.first) g.first = r.idx;
     });
-    var list = Object.keys(teams).map(function (k) { return teams[k]; });
-    list.sort(function (a, b) { return (b.score - a.score) || (a.first - b.first); });
-    var hasTeams = list.some(function (t) { return t.rows.length > 1; });
+    var key = sort.key || "score", dir = sort.key ? sort.dir : -1;
+    var col = COLS.filter(function (c) { return c.k === key; })[0] || { num: true };
+    function cmp(x, y) {                                     // missing values always last
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (col.num ? Number(x) - Number(y) : String(x).localeCompare(String(y))) * dir;
+    }
+    list.forEach(function (g) {
+      g.rows.sort(function (a, b) {
+        return cmp(a[key], b[key]) || ((Number(b.score) || 0) - (Number(a.score) || 0)) || (a.idx - b.idx);
+      });
+      if (key === "teamscore") {
+        g.value = g.score;
+      } else if (col.num && ADDITIVE[key]) {
+        var have = g.rows.map(function (r) { return r[key]; }).filter(function (v) { return v != null; });
+        g.value = have.length ? have.reduce(function (s, v) { return s + Number(v); }, 0) : null;
+      } else {
+        g.value = g.rows[0][key];
+      }
+    });
+    list.sort(function (a, b) { return cmp(a.value, b.value) || (b.score - a.score) || (a.first - b.first); });
+    var multi = list.some(function (g) { return g.rows.length > 1; });
     var out = [];
-    list.forEach(function (t, i) {
-      t.rows.sort(function (a, b) { return ((Number(b.score) || 0) - (Number(a.score) || 0)) || (a.idx - b.idx); });
-      t.rows.forEach(function (r, j) {
+    list.forEach(function (g, i) {
+      g.rows.forEach(function (r, j) {
         var copy = {};
         for (var k in r) copy[k] = r[k];
-        copy.teamStart = hasTeams && j === 0 && i > 0;
+        copy.rank = i + 1;
+        copy.teamscore = g.score;
+        copy.teamStart = multi && j === 0 && i > 0;          // a line above each new team (only when teams exist)
         out.push(copy);
       });
     });
@@ -331,6 +365,8 @@
   // ---------- the player lines ----------
   function playersTable(gid, rows, start) {
     var sort = sorts[gid] || { key: null, dir: 1 };
+    var multi = hasTeamMates(rows);
+    var cols = COLS.filter(function (c) { return !c.teamOnly || multi; });   // Team score only when teams exist
 
     var top = {};
     COLS.forEach(function (c) {
@@ -340,28 +376,21 @@
       if (vals.length > 1 && Math.max.apply(null, vals) > Math.min.apply(null, vals)) top[c.k] = Math.max.apply(null, vals);
     });
 
-    var ordered = rankByTeam(rows);        // default: best team first, team members together, best player first
-    if (sort.key) {
-      var col = COLS.filter(function (c) { return c.k === sort.key; })[0];
-      ordered = rows.slice().sort(function (a, b) {
-        var x = a[sort.key], y = b[sort.key];
-        if (x == null && y == null) return 0;
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return (col.num ? Number(x) - Number(y) : String(x).localeCompare(String(y))) * sort.dir;
-      });
-    }
+    var ordered = arrange(rows, sort);
 
-    var head = COLS.map(function (c) {
+    var head = cols.map(function (c) {
+      var base = (c.num ? " num" : "") + (c.first ? " first" : "");
+      var style = c.w ? ' style="min-width:' + c.w + 'rem"' : "";
+      var title = c.hint ? ' title="' + esc(c.hint) + '"' : "";
+      if (c.nosort) return '<th class="' + base.trim() + '"' + title + style + '>' + c.label + '</th>';
       var s = sort.key === c.k ? (sort.dir === 1 ? "ascending" : "descending") : "none";
-      return '<th class="sortable' + (c.num ? " num" : "") + (c.first ? " first" : "") + '" data-k="' + c.k +
-             '" aria-sort="' + s + '" tabindex="0"' + (c.w ? ' style="min-width:' + c.w + 'rem"' : '') + '>' + c.label + '</th>';
+      return '<th class="sortable' + base + '" data-k="' + c.k + '" aria-sort="' + s + '" tabindex="0"' + title + style + '>' + c.label + '</th>';
     }).join("");
 
     var body = ordered.map(function (r) {
       var out = r.type === "Eliminated";
       var trCls = (out ? "out " : "") + (r.teamStart ? "teamstart" : "");
-      return '<tr' + (trCls ? ' class="' + trCls + '"' : '') + '>' + COLS.map(function (c) {
+      return '<tr' + (trCls ? ' class="' + trCls + '"' : '') + '>' + cols.map(function (c) {
         var cls = [];
         if (c.num) cls.push("num");
         if (c.first) cls.push("first");
@@ -371,6 +400,8 @@
         if (c.k === "name") {
           cell = '<span class="swatch" style="background:' + playerColor(r.color, r.idx) + '"></span>' +
                  (v ? esc(v) : "Unknown");
+        } else if (c.k === "rank") {
+          cell = String(r.rank);
         } else if (c.k === "civ") {
           cell = '<span style="color:' + lineColor(playerColor(r.color, r.idx)) + '">' + esc(v == null || v === "" ? "-" : v) + '</span>';
         } else if (c.k === "idx") {
@@ -379,6 +410,9 @@
           cell = (v == null || v === "") ? "-" : String(Number(v) + 1);
         } else if (c.k === "turn") {
           cell = fmt(relTurn(v, start));
+        } else if (c.k === "tech") {
+          // research with the turns left, like the game: "Education (2)"
+          cell = esc((v == null || v === "" ? "-" : v) + (r.tech_turns != null && v && v !== "-" ? " (" + r.tech_turns + ")" : ""));
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
         } else if (c.date) {
@@ -393,8 +427,9 @@
     }).join("");
 
     return '<div class="table-wrap"><table class="grid"><thead><tr>' + head + '</tr></thead><tbody>' +
-           (body || '<tr><td colspan="' + COLS.length + '">No players reported yet.</td></tr>') + '</tbody></table></div>';
+           (body || '<tr><td colspan="' + cols.length + '">No players reported yet.</td></tr>') + '</tbody></table></div>';
   }
+
 
   // ---------- live page: one coloured block per game ----------
   function renderOverview() {
@@ -410,8 +445,8 @@
         esc(gameTitle(g)) + '</a></h2>' + badge(g.status) + facts(g) + '</summary>' +
         playersTable(g.id, item.players, g.start_turn) + '</details>';
     }).join("") +
-    '<p class="note">Teams are ranked by team score and kept together, best player first. Numbers are from each player\'s last report; turns count from the start of the game (first turn = 0). ' +
-    'Click a column to sort that game (this ignores teams), again to reverse, once more to return to the team ranking. The highest value in each column is highlighted. Click a game title for its charts.</p>';
+    '<p class="note">Teams stay together and are ranked by the column you sort on (default: team score), so Rank is the team\'s position. Numbers are from each player\'s last report; turns count from the start of the game (first turn = 0). ' +
+    'Click a column to sort, again to reverse, once more to return to the team score order. The highest value in each column is highlighted. Researching shows the turns left in brackets. Click a game title for its charts.</p>';
   }
 
   function loadOverview() {
@@ -432,7 +467,7 @@
         idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team, color: p.color,
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
-        army: s.army, golden_ages: s.golden_ages, tech: s.tech, updated: s.updated
+        army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns, updated: s.updated
       };
     });
     var note = String(g.id) === "0"
@@ -560,6 +595,7 @@
     var gid = host.getAttribute("data-id");
     var key = th.getAttribute("data-k");
     var col = COLS.filter(function (c) { return c.k === key; })[0];
+    if (!col || col.nosort) return;
     var first = col.num ? -1 : 1;                       // numbers start high-to-low, text starts A-Z
     var s = sorts[gid] || { key: null, dir: 1 };
     if (s.key !== key) s = { key: key, dir: first };
