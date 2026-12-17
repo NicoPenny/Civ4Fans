@@ -178,6 +178,8 @@
     { key: "food",        label: "Food" },
     { key: "production",  label: "Production" },
     { key: "gnp",         label: "Commerce" },
+    { key: "gold_rate",   label: "Gold/turn" },
+    { key: "research_rate", label: "Science/turn" },
     { key: "army",        label: "Army power" },
     { key: "cities_lost", label: "Cities lost" }
   ];
@@ -202,10 +204,12 @@
     { k: "food",         label: "Food",         num: true, best: true },
     { k: "production",   label: "Production",   num: true, best: true },
     { k: "gnp",          label: "Commerce",     num: true, best: true },
-    { k: "army",         label: "Army power",   num: true, best: true },
-    { k: "golden_ages",  label: "Golden ages",  num: true, best: true },
+    { k: "gold_rate",    label: "Gold/turn",    num: true, best: true, signed: true, hint: "Net gold per turn" },
+    { k: "research_rate", label: "Sci/turn",     num: true, best: true, hint: "Science (beakers) per turn" },
+    { k: "army",         label: "Army",         num: true, best: true, hint: "Army power" },
+    { k: "golden_ages",  label: "Golden",       num: true, best: true, hint: "Golden ages" },
     { k: "tech",         label: "Researching",  w: 7 },
-    { k: "updated",      label: "Last update",  date: true, dim: true }
+    { k: "updated",      label: "Updated",      date: true, dim: true, hint: "When this player was last reported" }
   ];
 
   var view = document.getElementById("view");
@@ -304,7 +308,7 @@
   }
 
   // Stats that add up across a team: a team's value for these columns is the total of its players.
-  var ADDITIVE = { score: 1, cities: 1, cities_lost: 1, cities_razed: 1, food: 1, production: 1, gnp: 1, army: 1, golden_ages: 1 };
+  var ADDITIVE = { score: 1, cities: 1, cities_lost: 1, cities_razed: 1, food: 1, production: 1, gnp: 1, gold_rate: 1, research_rate: 1, army: 1, golden_ages: 1 };
 
   function teamKey(r) { return (r.team == null || r.team === "") ? "slot" + r.idx : "team" + r.team; }
   function hasTeamMates(rows) {
@@ -415,6 +419,8 @@
           cell = esc((v == null || v === "" ? "-" : v) + (r.tech_turns != null && v && v !== "-" ? " (" + r.tech_turns + ")" : ""));
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
+        } else if (c.signed) {
+          cell = (v == null || v === "") ? "-" : (Number(v) > 0 ? "+" : "") + fmt(v);        // +12 / -3 like the game
         } else if (c.date) {
           cell = esc(whenShort(v) || "-");
         } else if (c.num) {
@@ -467,7 +473,8 @@
         idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team, color: p.color,
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
-        army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns, updated: s.updated
+        army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns,
+        gold_rate: s.gold_rate, research_rate: s.research_rate, updated: s.updated
       };
     });
     var note = String(g.id) === "0"
