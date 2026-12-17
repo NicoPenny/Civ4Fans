@@ -138,6 +138,10 @@
   .readout { min-height: 2.2rem; margin: .4rem 0 0; font-size: .85rem; }
   .readout .item { display: inline-block; margin-right: 1rem; white-space: nowrap; }
 
+  #mapbox { overflow-x: auto; }
+  .mapcanvas { display: block; border-radius: 3px; background: #10161e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+  .maplegend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0 0; font-size: .78rem; color: var(--lbl); }
+  .maplegend .sw { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
   footer { margin-top: 1.25rem; text-align: center; font-size: .8rem; color: var(--muted); }
   footer p { margin: 0 0 .3rem; }
 </style>
@@ -484,6 +488,8 @@
       '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
         '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
         '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
+      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
+        '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
       '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
@@ -499,11 +505,153 @@
       drawChart();
     });
     drawChart();
+    loadMap(g.id);
   }
 
   function loadGame(id) {
     return get("/api/games/" + encodeURIComponent(id)).then(function (data) { detail = data; renderGame(); });
   }
+
+  // ---------- map (one square per plot, drawn on a canvas) ----------
+  // Colours are keyed by the game's own names (TERRAIN_GRASS -> GRASS), so they are easy to change here.
+  var MAP_COLORS = {
+    OCEAN: "#1b3c63", COAST: "#2f7399",
+    GRASS: "#78a550", PLAINS: "#bda95c", DESERT: "#dfca8c", TUNDRA: "#97a595", SNOW: "#eef2f5",
+    HILL: "#8c7f52", PEAK: "#8a8a90"
+  };
+  var LAND_TERRAINS = { GRASS: 1, PLAINS: 1, DESERT: 1, TUNDRA: 1, SNOW: 1 };
+  var mapCache = {};         // the terrain of a game never changes after the start, so it is fetched once
+
+  function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+  function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); }); }
+  function toHex(c) { return "#" + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+  function shade(hex, f) { return toHex(rgb(hex).map(function (v) { return v * f; })); }
+  function mix(a, b, k) { var x = rgb(a), y = rgb(b); return toHex(x.map(function (v, i) { return v * (1 - k) + y[i] * k; })); }
+  function stripName(s, prefix) { return String(s || "").replace(prefix, ""); }
+
+  function drawMap(canvas, m) {
+    var w = m.width, h = m.height;
+    var avail = document.getElementById("mapbox").clientWidth || 900;
+    var s = Math.max(8, Math.min(26, Math.floor(avail / w)));            // pixels per plot
+    var dpr = window.devicePixelRatio || 1;
+    canvas.hidden = false;
+    canvas.width = w * s * dpr; canvas.height = h * s * dpr;
+    canvas.style.width = (w * s) + "px"; canvas.style.height = (h * s) + "px";
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    function plotName(i) { return m.legend.plot[m.plots.charAt(i)] || ""; }
+    function terrName(i) { return stripName(m.legend.terrain[m.terrain.charAt(i)], "TERRAIN_"); }
+    function featName(i) { return stripName(m.legend.feature[m.features.charAt(i)], "FEATURE_"); }
+    function isWater(i) { var p = plotName(i), t = terrName(i); return p === "OCEAN" || t === "COAST" || t === "OCEAN"; }
+
+    function baseColor(i) {
+      var p = plotName(i), t = terrName(i);
+      if (isWater(i)) return MAP_COLORS[t] || MAP_COLORS.OCEAN;
+      if (p === "PEAK") return MAP_COLORS.PEAK;
+      if (p === "HILLS") return LAND_TERRAINS[t] ? mix(MAP_COLORS[t], MAP_COLORS.HILL, 0.55) : MAP_COLORS.HILL;
+      return MAP_COLORS[t] || "#999999";
+    }
+    function at(x, y) {                                                   // plot index, wrapping east-west when the map does
+      if (y < 0 || y >= h) return -1;
+      if (x < 0 || x >= w) { if (!m.wrap_x) return -1; x = (x + w) % w; }
+      return y * w + x;
+    }
+
+    // 1. ground: one square per plot, the game counts rows from the south so the last row is drawn first
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var i = y * w + x, px = x * s, py = (h - 1 - y) * s;
+        ctx.fillStyle = shade(baseColor(i), isWater(i) ? 0.985 + hash2(x, y) * 0.03 : 0.95 + hash2(x, y) * 0.1);   // water almost flat, land slightly varied
+        ctx.fillRect(px, py, s + 0.5, s + 0.5);
+      }
+    }
+    // 2. symbols for hills, peaks and features
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = y * w + x; px = x * s; py = (h - 1 - y) * s;
+        var p = plotName(i), f = featName(i), r1 = hash2(x + 3, y + 7), r2 = hash2(x + 11, y + 5);
+        if (p === "PEAK") {
+          ctx.fillStyle = "#6c6c73"; ctx.beginPath(); ctx.moveTo(px + .5 * s, py + .1 * s); ctx.lineTo(px + .93 * s, py + .88 * s); ctx.lineTo(px + .07 * s, py + .88 * s); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#555a62"; ctx.beginPath(); ctx.moveTo(px + .5 * s, py + .1 * s); ctx.lineTo(px + .93 * s, py + .88 * s); ctx.lineTo(px + .55 * s, py + .88 * s); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#f3f5f7"; ctx.beginPath(); ctx.moveTo(px + .5 * s, py + .1 * s); ctx.lineTo(px + .64 * s, py + .38 * s); ctx.lineTo(px + .36 * s, py + .38 * s); ctx.closePath(); ctx.fill();
+        } else if (p === "HILLS") {
+          ctx.strokeStyle = "rgba(60, 48, 25, .75)"; ctx.fillStyle = "rgba(60, 48, 25, .28)"; ctx.lineWidth = Math.max(1, s / 14);
+          [[.3, .66, .22], [.68, .72, .19]].forEach(function (b) {
+            ctx.beginPath(); ctx.arc(px + b[0] * s, py + b[1] * s, b[2] * s, Math.PI, 0); ctx.fill(); ctx.stroke();
+          });
+        }
+        if (f === "FOREST" || f === "JUNGLE") {
+          var n = f === "JUNGLE" ? 4 : 3, col = f === "JUNGLE" ? "#1d5a38" : "#2d6a33";
+          for (var k = 0; k < n; k++) {
+            var cx = px + (.2 + .6 * hash2(x * 5 + k, y * 3 + 1)) * s, cy = py + (.3 + .45 * hash2(x * 7 + 2, y * 5 + k)) * s, r = (f === "JUNGLE" ? .17 : .15) * s;
+            ctx.fillStyle = col; ctx.beginPath();
+            if (f === "JUNGLE") { ctx.arc(cx, cy, r, 0, Math.PI * 2); } else { ctx.moveTo(cx, cy - r * 1.3); ctx.lineTo(cx + r, cy + r); ctx.lineTo(cx - r, cy + r); ctx.closePath(); }
+            ctx.fill();
+          }
+        } else if (f === "OASIS") {
+          ctx.fillStyle = "#3cb6c8"; ctx.beginPath(); ctx.arc(px + .5 * s, py + .55 * s, .2 * s, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#2d8f4a"; ctx.beginPath(); ctx.arc(px + .5 * s, py + .3 * s, .1 * s, 0, Math.PI * 2); ctx.fill();
+        } else if (f === "FLOOD_PLAINS") {
+          ctx.strokeStyle = "rgba(60, 140, 120, .85)"; ctx.lineWidth = Math.max(1, s / 12);
+          for (k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(px + .15 * s, py + (.38 + .3 * k) * s); ctx.quadraticCurveTo(px + .5 * s, py + (.25 + .3 * k) * s, px + .85 * s, py + (.38 + .3 * k) * s); ctx.stroke(); }
+        } else if (f === "ICE") {
+          ctx.fillStyle = "rgba(235, 245, 255, .6)"; ctx.fillRect(px, py, s, s);
+        } else if (f) {
+          ctx.fillStyle = "rgba(255, 255, 255, .85)"; ctx.fillRect(px + .42 * s, py + .42 * s, .16 * s, .16 * s);      // a feature this page does not know yet
+        }
+      }
+    }
+    // 3. coastline: a thin dark line where land meets water
+    ctx.strokeStyle = "rgba(10, 22, 36, .7)"; ctx.lineWidth = Math.max(1, s / 11); ctx.lineCap = "round";
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        i = y * w + x;
+        if (isWater(i)) continue;
+        px = x * s; py = (h - 1 - y) * s;
+        [[0, 1, px, py, px + s, py], [0, -1, px, py + s, px + s, py + s], [-1, 0, px, py, px, py + s], [1, 0, px + s, py, px + s, py + s]].forEach(function (e) {
+          var j = at(x + e[0], y + e[1]);
+          if (j >= 0 && isWater(j)) { ctx.beginPath(); ctx.moveTo(e[2], e[3]); ctx.lineTo(e[4], e[5]); ctx.stroke(); }
+        });
+      }
+    }
+
+    // legend
+    var legend = [["Ocean", MAP_COLORS.OCEAN], ["Coast", MAP_COLORS.COAST], ["Grass", MAP_COLORS.GRASS], ["Plains", MAP_COLORS.PLAINS],
+                  ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
+    document.getElementById("maplegend").innerHTML = legend.map(function (l) {
+      return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
+    }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>';
+
+    // hover: which plot, in the game's own coordinates (x from the west, y from the south)
+    var hint = document.getElementById("maphint");
+    hint.textContent = "Map " + w + " x " + h + (m.wrap_x ? ", wraps east-west" : "") + (m.wrap_y ? ", wraps north-south" : "") +
+                       (m.turn != null ? ", terrain as of game turn " + m.turn : "") + ". Move over the map to see a plot.";
+    canvas.onmousemove = function (e) {
+      var r = canvas.getBoundingClientRect();
+      var cx = Math.floor((e.clientX - r.left) / s), cy = h - 1 - Math.floor((e.clientY - r.top) / s);
+      if (cx < 0 || cx >= w || cy < 0 || cy >= h) return;
+      var j = cy * w + cx, names = [terrName(j), plotName(j) === "HILLS" || plotName(j) === "PEAK" ? plotName(j) : "", featName(j)].filter(Boolean);
+      hint.textContent = "Plot " + cx + ", " + cy + ":  " + names.join(", ").toLowerCase().replace(/_/g, " ");
+    };
+  }
+
+  function loadMap(id) {
+    var note = document.getElementById("mapnote");
+    function show(m) {
+      var canvas = document.getElementById("mapcanvas");
+      if (!canvas) return;
+      note.hidden = true;
+      drawMap(canvas, m);
+    }
+    if (mapCache[id]) { show(mapCache[id]); return; }
+    get("/api/games/" + encodeURIComponent(id) + "/map").then(function (m) { mapCache[id] = m; show(m); })
+      .catch(function () { if (note) note.textContent = "No map received for this game yet."; });
+  }
+  window.addEventListener("resize", function () {
+    var id = hashId();
+    if (id && mapCache[id] && document.getElementById("mapcanvas")) drawMap(document.getElementById("mapcanvas"), mapCache[id]);
+  });
 
   // ---------- chart (plain SVG, no libraries) ----------
   function niceStep(range) {
