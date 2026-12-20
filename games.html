@@ -222,6 +222,7 @@
     { k: "army",         label: "Army",         num: true, best: true, hint: "Army power" },
     { k: "golden_ages",  label: "Golden",       num: true, best: true, hint: "Golden ages" },
     { k: "tech",         label: "Researching",  w: 7 },
+    { k: "civics",       label: "Civics",       w: 14, hint: "The civic in each option (government, legal, labor, economy, religion...)" },
     { k: "updated",      label: "Updated",      date: true, dim: true, hint: "When this player was last reported" }
   ];
 
@@ -436,6 +437,8 @@
           cell = esc((v == null || v === "" ? "-" : v) + (r.tech_turns != null && v && v !== "-" ? " (" + r.tech_turns + ")" : ""));
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
+        } else if (c.k === "civics") {
+          cell = esc(v || "-") + (r.anarchy > 0 ? ' <span class="dim">(anarchy ' + r.anarchy + ')</span>' : "");
         } else if (c.signed) {
           cell = (v == null || v === "") ? "-" : (Number(v) > 0 ? "+" : "") + fmt(v);        // +12 / -3 like the game
         } else if (c.date) {
@@ -491,6 +494,7 @@
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
         army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns,
+        civics: s.civics, anarchy: s.anarchy,
         gold_rate: s.gold_rate, research_rate: s.research_rate, updated: s.updated
       };
     });
@@ -534,7 +538,7 @@
   };
   var LAND_TERRAINS = { GRASS: 1, PLAINS: 1, DESERT: 1, TUNDRA: 1, SNOW: 1 };
   var MAP_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";   // the same codes the game uses
-  var mapState = { turn: null, borders: true, res: true };   // turn: null = follow the latest turn
+  var mapState = { turn: null, borders: true, res: true, cities: true };   // turn: null = follow the latest turn
   var mapTurns = {};         // game id -> { latest, turns[] }: the turns that have a stored map
   var mapCache = {};         // "id@turn" -> map. A map changes every turn (features, resources, borders), so it is kept per turn
   var currentMap = null;     // the map on screen, redrawn when the window is resized
@@ -693,6 +697,31 @@
       }
     }
 
+    // 6. cities: a small x on the plot and the name under it, in the owner's colour
+    var cityAtPlot = {};
+    (m.cities || []).forEach(function (c) { cityAtPlot[c.y * w + c.x] = c; });
+    if (mapState.cities) {
+      var fs = Math.max(6, Math.round(s * 0.36));
+      ctx.font = "bold " + fs + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      (m.cities || []).forEach(function (c) {
+        if (c.x < 0 || c.x >= w || c.y < 0 || c.y >= h) return;
+        var cx1 = c.x * s + s / 2, cy1 = (h - 1 - c.y) * s + s / 2, d = s * 0.2;
+        var och = (c.owner != null && c.owner >= 0 && c.owner <= 61) ? MAP_CHARS.charAt(c.owner) : "-";
+        var col = lineColor(colorOf(och));
+        function cross() {
+          ctx.beginPath();
+          ctx.moveTo(cx1 - d, cy1 - d); ctx.lineTo(cx1 + d, cy1 + d);
+          ctx.moveTo(cx1 + d, cy1 - d); ctx.lineTo(cx1 - d, cy1 + d);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(10, 14, 20, .9)"; ctx.lineWidth = Math.max(3, s / 7); cross();      // dark edge, readable on any ground
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s / 14); cross();
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10, 14, 20, .9)"; ctx.strokeText(c.name, cx1, cy1 + d + 1);
+        ctx.fillStyle = col; ctx.fillText(c.name, cx1, cy1 + d + 1);
+      });
+    }
+
     // legend
     var legend = [["Ocean", MAP_COLORS.OCEAN], ["Coast", MAP_COLORS.COAST], ["Grass", MAP_COLORS.GRASS], ["Plains", MAP_COLORS.PLAINS],
                   ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
@@ -716,7 +745,8 @@
       var oc2 = ownerCh(j), bc = bonusCode(j);
       hint.textContent = "Plot " + cx + ", " + cy + ":  " + names.join(", ").toLowerCase().replace(/_/g, " ") +
         (oc2 !== "-" ? "  |  Owner: " + (ownerLbl[oc2] || "unknown player") : "") +
-        (bc ? "  |  Resource: " + (bonusNames[bc] || bc) : "");
+        (bc ? "  |  Resource: " + (bonusNames[bc] || bc) : "") +
+        (cityAtPlot[j] ? "  |  City: " + cityAtPlot[j].name + " (size " + cityAtPlot[j].pop + ")" : "");
     };
   }
 
@@ -748,6 +778,7 @@
     box.innerHTML =
       '<label><input type="checkbox" id="mapborders"' + (mapState.borders ? " checked" : "") + '> Borders</label>' +
       '<label><input type="checkbox" id="mapres"' + (mapState.res ? " checked" : "") + '> Resources</label>' +
+      '<label><input type="checkbox" id="mapcities"' + (mapState.cities ? " checked" : "") + '> Cities</label>' +
       (n > 1 ? '<span class="mapturn"><input type="range" id="mapturn" min="0" max="' + (n - 1) + '" step="1" value="' + pos + '" aria-label="Map turn"> ' +
                '<span id="mapturnlabel"></span> <button type="button" id="maplatest">Latest</button></span>' : "");
     function label(p) {
@@ -757,6 +788,7 @@
     function redraw() { if (currentMap) { drawMap(document.getElementById("mapcanvas"), currentMap); } }
     document.getElementById("mapborders").addEventListener("change", function () { mapState.borders = this.checked; redraw(); });
     document.getElementById("mapres").addEventListener("change", function () { mapState.res = this.checked; redraw(); });
+    document.getElementById("mapcities").addEventListener("change", function () { mapState.cities = this.checked; redraw(); });
     var range = document.getElementById("mapturn");
     if (range) {
       label(pos);
