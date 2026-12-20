@@ -141,6 +141,7 @@
   #mapbox { overflow-x: auto; }
   .mapcanvas { display: block; border-radius: 3px; background: #10161e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
   .maplegend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0 0; font-size: .78rem; color: var(--lbl); }
+  .maplegend .resicon { width: 18px; height: 18px; vertical-align: middle; margin-right: .3rem; }
   .maplegend .sw { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
   .mapctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin: 0 0 .6rem; font-size: .85rem; }
   .mapctl label { cursor: pointer; }
@@ -257,6 +258,14 @@
       ? d.toLocaleTimeString(undefined, { timeStyle: "short" })
       : d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
   }
+  // "2026-12-19 11:01 PM": always the date, as yyyy-mm-dd in the visitor's local time, then the time (used for "Started")
+  function whenStarted(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + d.toLocaleTimeString(undefined, { timeStyle: "short" });
+  }
   function hueFor(g) {
     if (typeof g.seq === "number") return HUES[g.seq % HUES.length];   // creation order: neighbours always differ
     var h = 0, s = String(g.id);
@@ -319,7 +328,7 @@
     add("Start turn", g.start_turn, "", "Game turn the game started on (above 0 for era starts)");
     add("Played", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "");
     add("Game ID", g.id);
-    add("Started", whenShort(g.first_seen));
+    add("Started", whenStarted(g.first_seen));
     add("Closed", whenShort(g.closed_at));
     add("Updated", whenShort(g.last_seen));
     return f.join("");
@@ -683,16 +692,15 @@
         }
       }
     }
-    // 5. bonus resources: a small gold diamond (hover for the name)
+    // 5. bonus resources: a small picture on the plot (hover for the name)
+    var resKeys = m.legend && m.legend.bonus ? m.legend.bonus : {}, resSeen = {};
     if (mapState.res) {
-      ctx.lineWidth = Math.max(1, s / 16);
       for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
-          if (!bonusCode(y * w + x)) continue;
-          var cx0 = x * s + .5 * s, cy0 = (h - 1 - y) * s + .5 * s, rr = .22 * s;
-          ctx.fillStyle = "#ffd84a"; ctx.strokeStyle = "rgba(20, 20, 20, .85)";
-          ctx.beginPath(); ctx.moveTo(cx0, cy0 - rr); ctx.lineTo(cx0 + rr, cy0); ctx.lineTo(cx0, cy0 + rr); ctx.lineTo(cx0 - rr, cy0); ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          var rc = bonusCode(y * w + x);
+          if (!rc) continue;
+          resSeen[rc] = 1;
+          drawResource(ctx, resKeys[rc], x * s + .5 * s, (h - 1 - y) * s + .5 * s, s);
         }
       }
     }
@@ -728,7 +736,10 @@
     document.getElementById("maplegend").innerHTML = legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
     }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>' +
-    (mapState.res ? '<span><span class="sw" style="background:#ffd84a"></span>Bonus resource (hover for its name)</span>' : "") +
+    Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
+      var url = resIconURL(resKeys[rc]);
+      return '<span>' + (url ? '<img class="resicon" alt="" src="' + url + '">' : "") + esc(bonusNames[rc] || rc) + '</span>';
+    }).join("") +
     Object.keys(owned).map(function (ch) {
       return '<span><span class="sw" style="background:' + colorOf(ch) + '"></span>' + esc(ownerLbl[ch] || "Unknown player") + '</span>';
     }).join("");
@@ -748,6 +759,105 @@
         (bc ? "  |  Resource: " + (bonusNames[bc] || bc) : "") +
         (cityAtPlot[j] ? "  |  City: " + cityAtPlot[j].name + " (size " + cityAtPlot[j].pop + ")" : "");
     };
+  }
+
+  // ---------- resource pictures ----------
+  // An emoji where one fits (food, animals, luxuries); small drawn shapes for ores, metals and oil (no good emoji exist).
+  // A resource that is in neither list keeps a gold diamond. To add or change one: edit RES_EMOJI / RES_DRAWN.
+  var EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif";
+  var RES_EMOJI = {
+    BONUS_WHEAT: "\u{1F33E}", BONUS_CORN: "\u{1F33D}", BONUS_RICE: "\u{1F35A}", BONUS_BANANA: "\u{1F34C}",
+    BONUS_SUGAR: "\u{1F36C}", BONUS_SPICES: "\u{1F336}\uFE0F", BONUS_WINE: "\u{1F377}",
+    BONUS_COW: "\u{1F404}", BONUS_SHEEP: "\u{1F411}", BONUS_PIG: "\u{1F416}", BONUS_DEER: "\u{1F98C}", BONUS_HORSE: "\u{1F40E}",
+    BONUS_FISH: "\u{1F41F}", BONUS_CRAB: "\u{1F980}", BONUS_CLAM: "\u{1F41A}", BONUS_WHALE: "\u{1F40B}",
+    BONUS_FUR: "\u{1F98A}", BONUS_IVORY: "\u{1F418}", BONUS_SILK: "\u{1F9F5}", BONUS_DYE: "\u{1F3A8}",
+    BONUS_INCENSE: "\u{1F56F}\uFE0F", BONUS_GEMS: "\u{1F48E}"
+  };
+  function resPoly(ctx, cx, cy, r, pts, fill, edge) {
+    ctx.beginPath();
+    pts.forEach(function (p, i) { var x = cx + p[0] * r, y = cy + p[1] * r; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.lineWidth = Math.max(1, r / 5); ctx.lineJoin = "round"; ctx.strokeStyle = edge; ctx.stroke();
+  }
+  function resChunk(fill, edge, light) {                       // a lump of ore
+    return function (ctx, cx, cy, r) {
+      resPoly(ctx, cx, cy, r, [[-1, .1], [-.6, -.7], [.1, -1], [.8, -.6], [1, .2], [.5, .9], [-.5, .8]], fill, edge);
+      ctx.globalAlpha = .75;
+      resPoly(ctx, cx, cy, r, [[-.55, -.15], [-.2, -.6], [.15, -.55], [-.1, -.1]], light, light);
+      ctx.globalAlpha = 1;
+    };
+  }
+  function resIngot(fill, edge, light) {                       // a metal bar
+    return function (ctx, cx, cy, r) {
+      resPoly(ctx, cx, cy, r, [[-1, .6], [1, .6], [.65, -.55], [-.65, -.55]], fill, edge);
+      resPoly(ctx, cx, cy, r, [[-.65, -.55], [.65, -.55], [.5, -.9], [-.5, -.9]], light, edge);
+    };
+  }
+  var RES_DRAWN = {
+    BONUS_COAL: resChunk("#2b2b2e", "#000000", "#8a8a92"),
+    BONUS_IRON: resChunk("#6d7b8d", "#1f262e", "#c3ccd6"),
+    BONUS_COPPER: resChunk("#c8793a", "#4f2a0e", "#f3bf8e"),
+    BONUS_ALUMINUM: resChunk("#cdd6e0", "#46505d", "#ffffff"),
+    BONUS_URANIUM: resChunk("#46c42f", "#16440c", "#dcffd0"),
+    BONUS_STONE: function (ctx, cx, cy, r) {
+      resChunk("#8f8f89", "#363633", "#d4d4ce")(ctx, cx - r * .25, cy + r * .1, r * .85);
+      resChunk("#a9a9a2", "#363633", "#e6e6e0")(ctx, cx + r * .35, cy + r * .3, r * .6);
+    },
+    BONUS_MARBLE: function (ctx, cx, cy, r) {                    // a block with a front, a top and a side
+      resPoly(ctx, cx, cy, r, [[-.9, -.25], [.55, -.25], [.55, .85], [-.9, .85]], "#ebe5dc", "#5f574d");
+      resPoly(ctx, cx, cy, r, [[-.9, -.25], [-.5, -.85], [.95, -.85], [.55, -.25]], "#faf7f2", "#5f574d");
+      resPoly(ctx, cx, cy, r, [[.55, -.25], [.95, -.85], [.95, .25], [.55, .85]], "#cdc5b8", "#5f574d");
+    },
+    BONUS_GOLD: resIngot("#f2b705", "#6b4a00", "#ffe68a"),
+    BONUS_SILVER: resIngot("#b9c0ca", "#444b55", "#f4f6f9"),
+    BONUS_OIL: function (ctx, cx, cy, r) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 1.15);
+      ctx.bezierCurveTo(cx + r * .95, cy - r * .1, cx + r * .95, cy + r * 1.0, cx, cy + r * 1.0);
+      ctx.bezierCurveTo(cx - r * .95, cy + r * 1.0, cx - r * .95, cy - r * .1, cx, cy - r * 1.15);
+      ctx.closePath();
+      ctx.fillStyle = "#16181d"; ctx.fill();
+      ctx.lineWidth = Math.max(1, r / 5); ctx.strokeStyle = "#000000"; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx - r * .3, cy + r * .2, r * .16, r * .34, .3, 0, 7);
+      ctx.fillStyle = "#6c7fa6"; ctx.fill();
+    }
+  };
+  // one resource picture centred on (cx, cy) inside a plot of s pixels
+  function drawResource(ctx, key, cx, cy, s) {
+    if (RES_EMOJI[key] || RES_DRAWN[key]) {                      // a soft light badge behind the picture, so it reads on any ground
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.44, 0, 6.2832);
+      ctx.fillStyle = "rgba(255, 255, 255, .74)"; ctx.fill();
+      ctx.lineWidth = Math.max(1, s / 20); ctx.strokeStyle = "rgba(20, 24, 30, .55)"; ctx.stroke();
+      ctx.restore();
+    }
+    if (RES_EMOJI[key]) {
+      ctx.save();
+      ctx.font = Math.max(9, Math.round(s * 0.62)) + "px " + EMOJI_FONT;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(RES_EMOJI[key], cx, cy + s * 0.04);
+      ctx.restore();
+    } else if (RES_DRAWN[key]) {
+      ctx.save(); RES_DRAWN[key](ctx, cx, cy, Math.max(4, s * 0.3)); ctx.restore();
+    } else {                                                     // unknown resource (a mod's): the gold diamond
+      var rr = .22 * s;
+      ctx.save();
+      ctx.lineWidth = Math.max(1, s / 16); ctx.fillStyle = "#ffd84a"; ctx.strokeStyle = "rgba(20, 20, 20, .85)";
+      ctx.beginPath(); ctx.moveTo(cx, cy - rr); ctx.lineTo(cx + rr, cy); ctx.lineTo(cx, cy + rr); ctx.lineTo(cx - rr, cy); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  var resIconCache = {};
+  function resIconURL(key) {                                     // a small picture for the legend
+    if (resIconCache[key]) return resIconCache[key];
+    var c = document.createElement("canvas"); c.width = 36; c.height = 36;
+    drawResource(c.getContext("2d"), key, 18, 18, 36);
+    var url = "";
+    try { url = c.toDataURL("image/png"); } catch (e) { url = ""; }
+    resIconCache[key] = url;
+    return url;
   }
 
   function fetchMap(id, turn) {
