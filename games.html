@@ -142,6 +142,15 @@
   .mapcanvas { display: block; border-radius: 3px; background: #10161e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
   .maplegend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0 0; font-size: .78rem; color: var(--lbl); }
   .maplegend .sw { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
+  .mapctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin: 0 0 .6rem; font-size: .85rem; }
+  .mapctl label { cursor: pointer; }
+  .mapctl input[type="range"] { width: min(26rem, 60vw); vertical-align: middle; accent-color: var(--gold); }
+  .mapctl button {
+    font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+    background: transparent; color: var(--text);
+    border: 1px solid var(--edge); border-radius: 3px; padding: .2rem .7rem;
+  }
+  .mapctl button:hover { background: var(--hover); }
   footer { margin-top: 1.25rem; text-align: center; font-size: .8rem; color: var(--muted); }
   footer p { margin: 0 0 .3rem; }
 </style>
@@ -285,7 +294,11 @@
   }
   function gameTitle(g) { return g.name ? g.name : "Unnamed game (id " + g.id + ")"; }
   function hashId() { return decodeURIComponent(location.hash.replace(/^#/, "")); }
-  function traitText(t) { return String(t || "").split(/\s+/).filter(Boolean).join(", "); }
+  function traitText(t) {
+    t = String(t || "");
+    var parts = t.indexOf(",") >= 0 ? t.split(",") : t.split(/\s+/);      // "A, B" (from the keys) or the old "A B"
+    return parts.map(function (p) { return p.trim(); }).filter(Boolean).join(", ");
+  }
 
   // title line: the game name, then everything we hold about the game (never the player names)
   function facts(g) {
@@ -488,7 +501,7 @@
       '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
         '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
         '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
-      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
+      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
         '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
       '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
@@ -520,7 +533,11 @@
     HILL: "#8c7f52", PEAK: "#8a8a90"
   };
   var LAND_TERRAINS = { GRASS: 1, PLAINS: 1, DESERT: 1, TUNDRA: 1, SNOW: 1 };
-  var mapCache = {};         // the terrain of a game never changes after the start, so it is fetched once
+  var MAP_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";   // the same codes the game uses
+  var mapState = { turn: null, borders: true, res: true };   // turn: null = follow the latest turn
+  var mapTurns = {};         // game id -> { latest, turns[] }: the turns that have a stored map
+  var mapCache = {};         // "id@turn" -> map. A map changes every turn (features, resources, borders), so it is kept per turn
+  var currentMap = null;     // the map on screen, redrawn when the window is resized
 
   function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
   function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); }); }
@@ -552,6 +569,18 @@
       if (p === "HILLS") return LAND_TERRAINS[t] ? mix(MAP_COLORS[t], MAP_COLORS.HILL, 0.55) : MAP_COLORS.HILL;
       return MAP_COLORS[t] || "#999999";
     }
+    // border owner and bonus resource of a plot (old maps have neither layer)
+    var ownerCol = {}, ownerLbl = {}, owned = {};
+    (m.owners || []).forEach(function (o) {
+      if (o.id == null || o.id < 0 || o.id > 61) return;
+      var ch = MAP_CHARS.charAt(o.id);
+      ownerCol[ch] = playerColor(o.color, o.idx);
+      ownerLbl[ch] = o.name || ("Player " + (o.idx + 1));
+    });
+    var ownerTxt = m.owner || "", bonusTxt = m.bonus || "", bw = m.bonus_w || 2, bonusNames = m.bonus_names || {};
+    function ownerCh(i) { return i >= 0 && i < ownerTxt.length ? ownerTxt.charAt(i) : "-"; }
+    function colorOf(ch) { return ownerCol[ch] || "#c8c8c8"; }
+    function bonusCode(i) { var c = bonusTxt.substr(i * bw, bw); return (c.length === bw && c.replace(/-/g, "") !== "") ? c : ""; }
     function at(x, y) {                                                   // plot index, wrapping east-west when the map does
       if (y < 0 || y >= h) return -1;
       if (x < 0 || x >= w) { if (!m.wrap_x) return -1; x = (x + w) % w; }
@@ -564,6 +593,19 @@
         var i = y * w + x, px = x * s, py = (h - 1 - y) * s;
         ctx.fillStyle = shade(baseColor(i), isWater(i) ? 0.985 + hash2(x, y) * 0.03 : 0.95 + hash2(x, y) * 0.1);   // water almost flat, land slightly varied
         ctx.fillRect(px, py, s + 0.5, s + 0.5);
+      }
+    }
+    // 1b. borders: a light tint of the owner's colour over every plot they own
+    if (mapState.borders) {
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          var oc = ownerCh(y * w + x);
+          if (oc === "-") continue;
+          owned[oc] = 1;
+          ctx.globalAlpha = 0.3; ctx.fillStyle = colorOf(oc);
+          ctx.fillRect(x * s, (h - 1 - y) * s, s + 0.5, s + 0.5);
+          ctx.globalAlpha = 1;
+        }
       }
     }
     // 2. symbols for hills, peaks and features
@@ -616,41 +658,128 @@
       }
     }
 
+    // 4. border lines where two owners (or an owner and nobody) meet, drawn just inside the owner's plots
+    if (mapState.borders) {
+      var lw = Math.max(2, s / 6), o2 = lw / 2;
+      ctx.lineWidth = lw; ctx.lineCap = "butt";
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          i = y * w + x;
+          var own = ownerCh(i);
+          if (own === "-") continue;
+          px = x * s; py = (h - 1 - y) * s;
+          ctx.strokeStyle = lineColor(colorOf(own));
+          [[0, 1, px, py, px + s, py, 0, o2], [0, -1, px, py + s, px + s, py + s, 0, -o2],
+           [-1, 0, px, py, px, py + s, o2, 0], [1, 0, px + s, py, px + s, py + s, -o2, 0]].forEach(function (e) {
+            var j = at(x + e[0], y + e[1]);
+            if (j >= 0 && ownerCh(j) !== own) {
+              ctx.beginPath(); ctx.moveTo(e[2] + e[6], e[3] + e[7]); ctx.lineTo(e[4] + e[6], e[5] + e[7]); ctx.stroke();
+            }
+          });
+        }
+      }
+    }
+    // 5. bonus resources: a small gold diamond (hover for the name)
+    if (mapState.res) {
+      ctx.lineWidth = Math.max(1, s / 16);
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          if (!bonusCode(y * w + x)) continue;
+          var cx0 = x * s + .5 * s, cy0 = (h - 1 - y) * s + .5 * s, rr = .22 * s;
+          ctx.fillStyle = "#ffd84a"; ctx.strokeStyle = "rgba(20, 20, 20, .85)";
+          ctx.beginPath(); ctx.moveTo(cx0, cy0 - rr); ctx.lineTo(cx0 + rr, cy0); ctx.lineTo(cx0, cy0 + rr); ctx.lineTo(cx0 - rr, cy0); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      }
+    }
+
     // legend
     var legend = [["Ocean", MAP_COLORS.OCEAN], ["Coast", MAP_COLORS.COAST], ["Grass", MAP_COLORS.GRASS], ["Plains", MAP_COLORS.PLAINS],
                   ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
     document.getElementById("maplegend").innerHTML = legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
-    }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>';
+    }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>' +
+    (mapState.res ? '<span><span class="sw" style="background:#ffd84a"></span>Bonus resource (hover for its name)</span>' : "") +
+    Object.keys(owned).map(function (ch) {
+      return '<span><span class="sw" style="background:' + colorOf(ch) + '"></span>' + esc(ownerLbl[ch] || "Unknown player") + '</span>';
+    }).join("");
 
     // hover: which plot, in the game's own coordinates (x from the west, y from the south)
     var hint = document.getElementById("maphint");
     hint.textContent = "Map " + w + " x " + h + (m.wrap_x ? ", wraps east-west" : "") + (m.wrap_y ? ", wraps north-south" : "") +
-                       (m.turn != null ? ", terrain as of game turn " + m.turn : "") + ". Move over the map to see a plot.";
+                       (m.turn != null ? ", as of game turn " + relTurn(m.turn, detail && detail.game ? detail.game.start_turn : null) : "") + ". Move over the map to see a plot.";
     canvas.onmousemove = function (e) {
       var r = canvas.getBoundingClientRect();
       var cx = Math.floor((e.clientX - r.left) / s), cy = h - 1 - Math.floor((e.clientY - r.top) / s);
       if (cx < 0 || cx >= w || cy < 0 || cy >= h) return;
       var j = cy * w + cx, names = [terrName(j), plotName(j) === "HILLS" || plotName(j) === "PEAK" ? plotName(j) : "", featName(j)].filter(Boolean);
-      hint.textContent = "Plot " + cx + ", " + cy + ":  " + names.join(", ").toLowerCase().replace(/_/g, " ");
+      var oc2 = ownerCh(j), bc = bonusCode(j);
+      hint.textContent = "Plot " + cx + ", " + cy + ":  " + names.join(", ").toLowerCase().replace(/_/g, " ") +
+        (oc2 !== "-" ? "  |  Owner: " + (ownerLbl[oc2] || "unknown player") : "") +
+        (bc ? "  |  Resource: " + (bonusNames[bc] || bc) : "");
     };
   }
 
+  function fetchMap(id, turn) {
+    var key = id + "@" + turn;
+    if (mapCache[key]) return Promise.resolve(mapCache[key]);
+    return get("/api/games/" + encodeURIComponent(id) + "/map?turn=" + encodeURIComponent(turn)).then(function (m) {
+      var keys = Object.keys(mapCache);
+      if (keys.length >= 12) delete mapCache[keys[0]];                 // keep the few most recent maps only
+      mapCache[key] = m;
+      return m;
+    });
+  }
+  function showMap(id, m) {
+    var canvas = document.getElementById("mapcanvas"), note = document.getElementById("mapnote");
+    if (!canvas) return;
+    if (note) note.hidden = true;
+    currentMap = m;
+    renderMapControls(id);
+    drawMap(canvas, m);
+  }
+  function renderMapControls(id) {
+    var box = document.getElementById("mapctl");
+    if (!box) return;
+    var info = mapTurns[id] || { latest: null, turns: [] }, n = info.turns.length;
+    var start = detail && detail.game ? detail.game.start_turn : null;
+    var sel = mapState.turn != null ? mapState.turn : info.latest;
+    var pos = Math.max(0, info.turns.indexOf(sel));
+    box.innerHTML =
+      '<label><input type="checkbox" id="mapborders"' + (mapState.borders ? " checked" : "") + '> Borders</label>' +
+      '<label><input type="checkbox" id="mapres"' + (mapState.res ? " checked" : "") + '> Resources</label>' +
+      (n > 1 ? '<span class="mapturn"><input type="range" id="mapturn" min="0" max="' + (n - 1) + '" step="1" value="' + pos + '" aria-label="Map turn"> ' +
+               '<span id="mapturnlabel"></span> <button type="button" id="maplatest">Latest</button></span>' : "");
+    function label(p) {
+      var t = info.turns[p];
+      document.getElementById("mapturnlabel").textContent = "Turn " + fmt(relTurn(t, start)) + (t === info.latest ? " (latest)" : "");
+    }
+    function redraw() { if (currentMap) { drawMap(document.getElementById("mapcanvas"), currentMap); } }
+    document.getElementById("mapborders").addEventListener("change", function () { mapState.borders = this.checked; redraw(); });
+    document.getElementById("mapres").addEventListener("change", function () { mapState.res = this.checked; redraw(); });
+    var range = document.getElementById("mapturn");
+    if (range) {
+      label(pos);
+      range.addEventListener("input", function () { label(Number(this.value)); });
+      range.addEventListener("change", function () {
+        var t = info.turns[Number(this.value)];
+        mapState.turn = (t === info.latest) ? null : t;
+        loadMap(id);
+      });
+      document.getElementById("maplatest").addEventListener("click", function () { mapState.turn = null; loadMap(id); });
+    }
+  }
   function loadMap(id) {
     var note = document.getElementById("mapnote");
-    function show(m) {
-      var canvas = document.getElementById("mapcanvas");
-      if (!canvas) return;
-      note.hidden = true;
-      drawMap(canvas, m);
-    }
-    if (mapCache[id]) { show(mapCache[id]); return; }
-    get("/api/games/" + encodeURIComponent(id) + "/map").then(function (m) { mapCache[id] = m; show(m); })
+    get("/api/games/" + encodeURIComponent(id) + "/map/turns").then(function (info) {
+      mapTurns[id] = info;
+      if (mapState.turn != null && info.turns.indexOf(mapState.turn) < 0) mapState.turn = null;
+      return fetchMap(id, mapState.turn != null ? mapState.turn : info.latest);
+    }).then(function (m) { showMap(id, m); })
       .catch(function () { if (note) note.textContent = "No map received for this game yet."; });
   }
   window.addEventListener("resize", function () {
-    var id = hashId();
-    if (id && mapCache[id] && document.getElementById("mapcanvas")) drawMap(document.getElementById("mapcanvas"), mapCache[id]);
+    if (currentMap && document.getElementById("mapcanvas")) drawMap(document.getElementById("mapcanvas"), currentMap);
   });
 
   // ---------- chart (plain SVG, no libraries) ----------
