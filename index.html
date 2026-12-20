@@ -6,157 +6,57 @@
 <title>Civ4Fans</title>
 <meta name="description" content="Civ4Fans: a launcher with lobby chat for Civilization IV, and the Beyond the Game mod.">
 <style>
-  /* Colours taken from the Civ4Fans app (C4F_Main.cpp) */
-  :root {
-    --bg: #191d24;          /* BG_COLOR */
-    --panel: #2b3039;       /* PANEL_COLOR */
-    --panel-hover: #39404b; /* PANEL_HOVER */
-    --gold: #c49e52;        /* GOLD_COLOR */
-    --gold-light: #ebc570;
-    --gold-dark: #a68446;
-    --title: #ebcf97;
-    --text: #f0f0eb;        /* TEXT_COLOR */
-    --body: #dcd8cd;
-    --muted: #b2a489;
-    --btn: #4b361d;
-    --btn-hover: #5e4423;
-    --btn-border: #dcb15e;
-    --btn-text: #f5e1b9;
-  }
-  * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    color: var(--body);
-    font-family: Arial, "Segoe UI", sans-serif;
-    line-height: 1.6;
-    background: radial-gradient(ellipse at top, #262c36 0%, var(--bg) 55%);
-  }
-  main { max-width: 44rem; margin: 0 auto; padding: 3.5rem 1.25rem 3rem; }
-
-  .tabs { display: flex; gap: 1.5rem; margin: -1.5rem 0 1.5rem; font-size: .95rem; }
-  .tabs a { color: var(--gold-light); }
-  .tabs a:hover { color: var(--text); }
-  .tabs a:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
-  .tabs a[aria-current="page"] { color: var(--text); font-weight: 700; text-decoration: none; }
-
-  header { text-align: center; margin-bottom: 2.5rem; }
-  h1 {
-    margin: 0;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(2.6rem, 9vw, 3.8rem);
-    line-height: 1.1;
-    font-weight: 700;
-    background: linear-gradient(#ffe191, #be7d23);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 2px 0 #5c3714);
-  }
-  .tagline { margin: .75rem auto 0; max-width: 32rem; color: var(--body); }
-  .rule {
-    position: relative; height: 1px; margin: 1.5rem auto 0; max-width: 20rem;
-    background: linear-gradient(90deg, transparent, var(--gold), transparent);
-  }
-  .rule::after {
-    content: ""; position: absolute; left: 50%; top: 50%;
-    width: 9px; height: 9px; background: var(--gold);
-    transform: translate(-50%, -50%) rotate(45deg);
-    box-shadow: 0 0 0 3px var(--bg);
-  }
-
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--gold);
-    border-left-width: 5px;
-    border-radius: 3px;
-    padding: 1.5rem 1.6rem;
-    margin-bottom: 1.25rem;
-  }
-  .panel:hover { background: var(--panel-hover); border-color: var(--gold-light); }
-  h2 {
-    margin: 0 0 .2rem;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.6rem;
-    color: var(--title);
-  }
-  .sub { margin: 0 0 .8rem; color: var(--gold-light); font-weight: 700; }
-  .panel p { margin: 0 0 1rem; max-width: 36rem; }
-  .note { font-size: .9rem; color: var(--muted); margin: .7rem 0 0; }
-  .btn {
-    display: inline-block;
-    background: var(--btn);
-    color: var(--btn-text);
-    border: 1px solid var(--btn-border);
-    border-radius: 3px;
-    padding: .65rem 1.3rem;
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .btn:hover { background: var(--btn-hover); color: #fff3d6; }
-  .btn:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
-
-  footer { margin-top: 2.5rem; text-align: center; font-size: .9rem; color: var(--muted); }
-  .status { color: var(--gold-dark); margin: 0 0 .4rem; }
-  footer a { color: var(--gold-light); }
-  footer a:hover { color: var(--text); }
-  footer a:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
+:root{--bg:#191d24;--panel:#2b3039;--panel-hover:#39404b;--gold:#c49e52;--gold-light:#ebc570;--gold-dark:#a68446;--title:#ebcf97;--text:#f0f0eb;--body:#dcd8cd;--muted:#b2a489;--btn:#4b361d;--btn-hover:#5e4423;--btn-border:#dcb15e;--btn-text:#f5e1b9}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;color:var(--body);font-family:Arial,"Segoe UI",sans-serif;line-height:1.6;background:radial-gradient(ellipse at top,#262c36 0%,var(--bg) 55%)}
+main{max-width:44rem;margin:0 auto;padding:3.5rem 1.25rem 3rem}.tabs{display:flex;flex-wrap:wrap;gap:1.5rem;margin:-1.5rem 0 1.5rem;font-size:.95rem}.tabs a{color:var(--gold-light)}.tabs a:hover{color:var(--text)}.tabs a:focus-visible{outline:3px solid var(--gold-light);outline-offset:3px}.tabs a[aria-current=page]{color:var(--text);font-weight:700;text-decoration:none}
+header{text-align:center;margin-bottom:2.5rem}h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(2.6rem,9vw,3.8rem);line-height:1.1;font-weight:700;background:linear-gradient(#ffe191,#be7d23);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5c3714)}.tagline{margin:.75rem auto 0;max-width:32rem;color:var(--body)}.rule{position:relative;height:1px;margin:1.5rem auto 0;max-width:20rem;background:linear-gradient(90deg,transparent,var(--gold),transparent)}.rule:after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;background:var(--gold);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 3px var(--bg)}
+.panel{background:var(--panel);border:1px solid var(--gold);border-left-width:5px;border-radius:3px;padding:1.5rem 1.6rem;margin-bottom:1.25rem}.panel:hover{background:var(--panel-hover);border-color:var(--gold-light)}h2{margin:0 0 .2rem;font-family:Georgia,"Times New Roman",serif;font-size:1.6rem;color:var(--title)}.sub{margin:0 0 .8rem;color:var(--gold-light);font-weight:700}.panel p{margin:0 0 1rem;max-width:36rem}.note{font-size:.9rem;color:var(--muted);margin:.7rem 0 0}.btn{display:inline-block;background:var(--btn);color:var(--btn-text);border:1px solid var(--btn-border);border-radius:3px;padding:.65rem 1.3rem;font-weight:700;text-decoration:none}.btn:hover{background:var(--btn-hover);color:#fff3d6}.btn:focus-visible{outline:3px solid var(--gold-light);outline-offset:3px}
+footer{margin-top:2.5rem;text-align:center;font-size:.9rem;color:var(--muted)}.status{color:var(--gold-dark);margin:0 0 .4rem}footer a{color:var(--gold-light)}footer a:hover{color:var(--text)}
+@media(max-width:520px){main{padding-top:2.5rem}.tabs{gap:1rem}.panel{padding:1.2rem}}
 </style>
 </head>
 <body>
 <main>
-  <nav class="tabs" aria-label="Main">
-    <a href="index.html" aria-current="page">Home</a>
-    <a href="games.html">Live Games</a>
-  </nav>
-
-  <header>
-    <h1>Civ4Fans</h1>
-    <p class="tagline">A launcher with lobby chat for Civilization IV, and home of the Beyond the Game mod.</p>
-    <div class="rule"></div>
-  </header>
-
-  <section class="panel">
-    <h2>Civ4Fans</h2>
-    <p class="sub">The launcher app</p>
-    <p>Pick your game version, launch Beyond the Game, Ancient Wars, Beyond the Quality of Life or the original Beyond the Sword, and chat with other players in the Civ4 lobby.</p>
-    <!-- Upload the app (zip or exe) to a GitHub Release, then this link works -->
-    <a class="btn" href="https://github.com/NicoPenny/Civ4fans/releases/latest/download/Civ4Fans1484b.zip">Download Civ4Fans</a>
-    <p class="note">Small download. Windows only.</p>
-  </section>
-
-  <section class="panel">
-    <h2>Beyond the Game 2.47</h2>
-    <p class="sub">Full Expansion for Civilization 4 Beyond the Sword</p>
-    <p>Balances for all starting eras and all game formats</p>
-    <!-- Paste your Google Drive sharing link between the quotes -->
-    <a class="btn" href="https://drive.google.com/file/d/1LG1Y5_4I8MECB2cILaXU_PFwg9J1ocFp/view?usp=drive_link">Download Beyond the Game</a>
-    <p class="note">Size 3GB+. Google Drive shows a virus-scan warning for big files: click Download anyway. Requires Civilization IV: Beyond the Sword.</p>
-  </section>
-
-  <footer>
-    <p class="status" id="status">No games reported yet.</p>
-    <p>Made by NicoPenny</p>
-    <p><a href="https://discord.gg/GtBQZwr">Feedback and games on Beyond The Game Discord</a></p>
-  </footer>
+<nav class="tabs" aria-label="Main">
+<a href="index.html" aria-current="page">Home</a>
+<a href="games.html">Live Games</a>
+<a href="downloads.html">Downloads</a>
+<a href="balance-logs.html">Balance Logs</a>
+</nav>
+<header>
+<h1>Civ4Fans</h1>
+<p class="tagline">A launcher with lobby chat for Civilization IV, and home of the Beyond the Game mod.</p>
+<div class="rule"></div>
+</header>
+<section class="panel">
+<h2>Civ4Fans</h2>
+<p class="sub">The launcher app</p>
+<p>Pick your game version, launch Beyond the Game, Ancient Wars, Beyond the Quality of Life or the original Beyond the Sword, and chat with other players in the Civ4 lobby.</p>
+<a class="btn" href="downloads.html">Downloads</a>
+<p class="note">Get the full release archive or the small app-only download.</p>
+</section>
+<section class="panel">
+<h2>Beyond the Game</h2>
+<p class="sub">Full Expansion for Civilization 4: Beyond the Sword</p>
+<p>Balance changes, new features and support for different starting eras and game formats.</p>
+<a class="btn" href="balance-logs.html">Read the Balance Logs</a>
+<p class="note">See what's changed in each release.</p>
+</section>
+<footer>
+<p class="status" id="status">No games reported yet.</p>
+<p>Made by NicoPenny</p>
+<p><a href="https://discord.gg/GtBQZwr">Feedback and games on Beyond The Game Discord</a></p>
+</footer>
 </main>
-
-
 <script>
-  // Game server status (shows when the last game message arrived).
-  var STATUS_URL = "https://nicopenny.pythonanywhere.com/api/status";
-  if (STATUS_URL) {
-    fetch(STATUS_URL)
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.last_received) return;
-        var when = new Date(d.last_received);
-        document.getElementById("status").textContent =
-          "Last game received: " + (isNaN(when) ? d.last_received : when.toLocaleString());
-      })
-      .catch(function () {});
-  }
+var STATUS_URL = "https://nicopenny.pythonanywhere.com/api/status";
+if (STATUS_URL) {
+ fetch(STATUS_URL).then(function(r){return r.json();}).then(function(d){
+  if(!d.last_received)return;
+  var when=new Date(d.last_received);
+  document.getElementById("status").textContent="Last game received: "+(isNaN(when)?d.last_received:when.toLocaleString());
+ }).catch(function(){});
+}
 </script>
 </body>
 </html>
