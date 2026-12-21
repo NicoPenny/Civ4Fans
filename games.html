@@ -140,18 +140,11 @@
 
   #mapbox { overflow-x: auto; }
   .mapcanvas { display: block; border-radius: 3px; background: #10161e; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+  .maptools { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0 0 .6rem; font-size: .85rem; color: var(--lbl); }
+  .maptools label { cursor: pointer; }
+  .maplegend canvas { width: 16px; height: 16px; vertical-align: -3px; margin-right: .3rem; }
   .maplegend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin: .5rem 0 0; font-size: .78rem; color: var(--lbl); }
-  .maplegend .resicon { width: 18px; height: 18px; vertical-align: middle; margin-right: .3rem; }
   .maplegend .sw { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3); }
-  .mapctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin: 0 0 .6rem; font-size: .85rem; }
-  .mapctl label { cursor: pointer; }
-  .mapctl input[type="range"] { width: min(26rem, 60vw); vertical-align: middle; accent-color: var(--gold); }
-  .mapctl button {
-    font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
-    background: transparent; color: var(--text);
-    border: 1px solid var(--edge); border-radius: 3px; padding: .2rem .7rem;
-  }
-  .mapctl button:hover { background: var(--hover); }
   footer { margin-top: 1.25rem; text-align: center; font-size: .8rem; color: var(--muted); }
   footer p { margin: 0 0 .3rem; }
 </style>
@@ -223,7 +216,6 @@
     { k: "army",         label: "Army",         num: true, best: true, hint: "Army power" },
     { k: "golden_ages",  label: "Golden",       num: true, best: true, hint: "Golden ages" },
     { k: "tech",         label: "Researching",  w: 7 },
-    { k: "civics",       label: "Civics",       w: 14, hint: "The civic in each option (government, legal, labor, economy, religion...)" },
     { k: "updated",      label: "Updated",      date: true, dim: true, hint: "When this player was last reported" }
   ];
 
@@ -257,14 +249,6 @@
     return d.toDateString() === today.toDateString()
       ? d.toLocaleTimeString(undefined, { timeStyle: "short" })
       : d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
-  }
-  // "2026-12-19 11:01 PM": always the date, as yyyy-mm-dd in the visitor's local time, then the time (used for "Started")
-  function whenStarted(iso) {
-    if (!iso) return "";
-    var d = new Date(iso);
-    if (isNaN(d)) return "";
-    function p(n) { return (n < 10 ? "0" : "") + n; }
-    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + d.toLocaleTimeString(undefined, { timeStyle: "short" });
   }
   function hueFor(g) {
     if (typeof g.seq === "number") return HUES[g.seq % HUES.length];   // creation order: neighbours always differ
@@ -305,10 +289,19 @@
   function gameTitle(g) { return g.name ? g.name : "Unnamed game (id " + g.id + ")"; }
   function hashId() { return decodeURIComponent(location.hash.replace(/^#/, "")); }
   function traitText(t) {
-    t = String(t || "");
-    var parts = t.indexOf(",") >= 0 ? t.split(",") : t.split(/\s+/);      // "A, B" (from the keys) or the old "A B"
-    return parts.map(function (p) { return p.trim(); }).filter(Boolean).join(", ");
+    var s = String(t || "");
+    if (s.indexOf(",") >= 0) return s;                                   // already a readable list
+    return s.split(/\s+/).filter(Boolean).join(", ");
   }
+  // Games played in another language send their texts in that language ("Empire romain", "Éducation") but also the
+  // game's language-independent keys (CIVILIZATION_ROME, TECH_EDUCATION). For those games a readable English name is
+  // made from the key, so every game reads, groups and sorts the same. English games keep the game's own text.
+  function foreign(lang) { return lang != null && lang !== 0; }
+  function prettyKey(key) {
+    return String(key).replace(/^(CIVILIZATION|LEADER|TECH|ERA|GAMESPEED|TRAIT|BONUS)_/, "").toLowerCase()
+                      .replace(/_/g, " ").replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+  }
+  function nm(text, key, lang) { return (key && foreign(lang)) ? prettyKey(key) : text; }
 
   // title line: the game name, then everything we hold about the game (never the player names)
   function facts(g) {
@@ -321,14 +314,14 @@
     var cur = g.last_turn != null ? relTurn(g.last_turn, g.start_turn) : (g.start_turn != null ? 0 : null);
     add("Turn", cur == null ? "none yet" : cur + (g.max_turns ? "/" + g.max_turns : ""), "turn", "Turns played, counted from the start of the game (first turn = 0), out of the turn limit");
     add("Map", g.map);
-    add("Speed", g.speed);
-    add("Era", g.era);
+    add("Speed", nm(g.speed, g.speed_key, g.lang));
+    add("Era", nm(g.era, g.era_key, g.lang));
     add("Mod", g.mod);
     add("City elim.", g.city_elim == null ? "" : (g.city_elim === 0 ? "off" : g.city_elim), "", "City elimination limit");
     add("Start turn", g.start_turn, "", "Game turn the game started on (above 0 for era starts)");
     add("Played", g.minutes_played != null ? fmt(g.minutes_played) + " min" : "");
     add("Game ID", g.id);
-    add("Started", whenStarted(g.first_seen));
+    add("Started", whenShort(g.first_seen));
     add("Closed", whenShort(g.closed_at));
     add("Updated", whenShort(g.last_seen));
     return f.join("");
@@ -394,8 +387,17 @@
   }
 
   // ---------- the player lines ----------
-  function playersTable(gid, rows, start) {
+  function playersTable(gid, rows, start, lang) {
     var sort = sorts[gid] || { key: null, dir: 1 };
+    rows = rows.map(function (r) {                                         // texts as displayed (English for other-language games)
+      var c = {};
+      for (var k in r) c[k] = r[k];
+      c.civ = nm(r.civ, r.civ_key, lang);
+      c.leader = nm(r.leader, r.leader_key, lang);
+      c.tech = nm(r.tech, r.tech_key, lang);
+      if (foreign(lang) && r.trait_keys) c.traits = r.trait_keys.split(/\s+/).filter(Boolean).map(prettyKey).join(", ");
+      return c;
+    });
     var multi = hasTeamMates(rows);
     var cols = COLS.filter(function (c) { return !c.teamOnly || multi; });   // Team score only when teams exist
 
@@ -446,8 +448,6 @@
           cell = esc((v == null || v === "" ? "-" : v) + (r.tech_turns != null && v && v !== "-" ? " (" + r.tech_turns + ")" : ""));
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
-        } else if (c.k === "civics") {
-          cell = esc(v || "-") + (r.anarchy > 0 ? ' <span class="dim">(anarchy ' + r.anarchy + ')</span>' : "");
         } else if (c.signed) {
           cell = (v == null || v === "") ? "-" : (Number(v) > 0 ? "+" : "") + fmt(v);        // +12 / -3 like the game
         } else if (c.date) {
@@ -478,7 +478,7 @@
       return '<details class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '"' + (open ? " open" : "") + '>' +
         '<summary class="titleline"><h2><a href="#' + esc(encodeURIComponent(g.id)) + '" title="Open the game page with charts">' +
         esc(gameTitle(g)) + '</a></h2>' + badge(g.status) + facts(g) + '</summary>' +
-        playersTable(g.id, item.players, g.start_turn) + '</details>';
+        playersTable(g.id, item.players, g.start_turn, g.lang) + '</details>';
     }).join("") +
     '<p class="note">Teams stay together and are ranked by the column you sort on (default: team score), so Rank is the team\'s position. Numbers are from each player\'s last report; turns count from the start of the game (first turn = 0). ' +
     'Click a column to sort, again to reverse, once more to return to the team score order. The highest value in each column is highlighted. Researching shows the turns left in brackets. Click a game title for its charts.</p>';
@@ -500,10 +500,10 @@
       var p = slotMap[idx], s = latest[idx] || {};
       return {
         idx: idx, name: p.name, leader: p.leader, traits: p.traits, civ: p.civ, team: p.team, color: p.color,
+        civ_key: p.civ_key, leader_key: p.leader_key, trait_keys: p.trait_keys, tech_key: s.tech_key,
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
         army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns,
-        civics: s.civics, anarchy: s.anarchy,
         gold_rate: s.gold_rate, research_rate: s.research_rate, updated: s.updated
       };
     });
@@ -513,8 +513,10 @@
     view.innerHTML =
       '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
         '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
-        '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
-      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
+        '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn, g.lang) + '</section>' +
+      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="maptools"><label><input type="checkbox" id="layerRivers"' + (mapLayers.rivers ? ' checked' : '') + '> Rivers</label>' +
+        '<label><input type="checkbox" id="layerRes"' + (mapLayers.resources ? ' checked' : '') + '> Resources</label></div>' +
+        '<div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
         '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
       '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
@@ -546,11 +548,76 @@
     HILL: "#8c7f52", PEAK: "#8a8a90"
   };
   var LAND_TERRAINS = { GRASS: 1, PLAINS: 1, DESERT: 1, TUNDRA: 1, SNOW: 1 };
-  var MAP_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";   // the same codes the game uses
-  var mapState = { turn: null, borders: true, res: true, cities: true };   // turn: null = follow the latest turn
-  var mapTurns = {};         // game id -> { latest, turns[] }: the turns that have a stored map
-  var mapCache = {};         // "id@turn" -> map. A map changes every turn (features, resources, borders), so it is kept per turn
-  var currentMap = null;     // the map on screen, redrawn when the window is resized
+  // Little pictures for resources, drawn from a shape and a colour (nothing to download). Keys are the game's names
+  // without BONUS_ ; plural spellings are found automatically (PEARLS -> PEARL, POTATOES -> POTATO).
+  // To use real artwork for a resource instead: put a small PNG named like  resources/LEAD.png  next to this page
+  // and add "LEAD" to RESOURCE_IMAGES below. The page then draws the PNG for that resource.
+  var RESOURCE_IMAGES = [];
+  var RES = {
+    ALUMINUM: ["square", "#c4d2e2"], COAL: ["square", "#2b2b30"], COPPER: ["square", "#d07a38"], IRON: ["square", "#9a5f45"],
+    LEAD: ["square", "#6b7480"], NICKEL: ["square", "#b9c6b6"], STONE: ["square", "#a3a3a3"], MARBLE: ["square", "#ececf4"], SALT: ["square", "#fafafa"],
+    OIL: ["drop", "#222226"], SULPHUR: ["triangle", "#e8d322"], URANIUM: ["diamond", "#8fdc2f"], OBSIDIAN: ["diamond", "#2c2142"],
+    GOLD: ["circle", "#f4c400"], SILVER: ["circle", "#d4dbe0"], GEMS: ["diamond", "#e22563"], DIAMOND: ["diamond", "#e9f7ff"],
+    SAPPHIRE: ["diamond", "#3470e0"], JADE: ["diamond", "#34b86c"], AMBER: ["drop", "#f2a21f"], PEARL: ["circle", "#f6f1e8"],
+    COW: ["circle", "#f1ece4"], PIG: ["circle", "#f2a6b6"], SHEEP: ["circle", "#e7e7ea"], HORSE: ["circle", "#8c5a2c"], DEER: ["circle", "#b78650"],
+    FUR: ["circle", "#8a6a52"], IVORY: ["circle", "#f7f1d6"], WHALE: ["drop", "#4b8fcc"], FISH: ["drop", "#6cb6ec"], CRAB: ["circle", "#e4633c"], CLAM: ["circle", "#dac7a5"],
+    WHEAT: ["circle", "#e8c84a"], CORN: ["circle", "#f2d33a"], RICE: ["circle", "#ebe3b4"], BANANA: ["circle", "#f4df3c"], POTATO: ["circle", "#b8935c"], OLIVE: ["circle", "#7a9a2a"],
+    SUGAR: ["star", "#f6f6f6"], WINE: ["star", "#8a2557"], TEA: ["star", "#8fb55a"], SPICES: ["star", "#c8451f"], SILK: ["star", "#cda3e0"],
+    DYE: ["star", "#8a37b4"], INCENSE: ["star", "#d4b0d4"]
+  };
+  var RES_ALIAS = { SULFUR: "SULPHUR", GEM: "GEMS", SAPPHIRES: "SAPPHIRE" };
+  var mapLayers = { rivers: true, resources: true };
+  var imgCache = {};
+
+  function resName(key) { return String(key || "").replace(/^BONUS_/, "").toUpperCase(); }
+  function resCanon(key) {                                              // the table key for a game resource name
+    var n = resName(key), c = [n, RES_ALIAS[n], n.replace(/S$/, ""), n.replace(/ES$/, "")];
+    for (var i = 0; i < c.length; i++) if (c[i] && RES[c[i]]) return c[i];
+    return null;
+  }
+  function resStyle(key) {
+    var c = resCanon(key);
+    if (c) return RES[c];
+    var n = resName(key), h = 0;                                        // a resource this page does not know: a grey-brown circle with its first letter
+    for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+    return ["circle", "hsl(" + (h % 360) + ", 35%, 55%)", n.charAt(0)];
+  }
+  function resImage(key) {                                              // an optional real picture, loaded once
+    var c = resCanon(key);
+    if (!c || RESOURCE_IMAGES.indexOf(c) < 0) return null;
+    if (!imgCache[c]) {
+      var img = new Image();
+      imgCache[c] = { img: img, ok: false };
+      img.onload = function () {
+        imgCache[c].ok = true;
+        var id = hashId(), cv = document.getElementById("mapcanvas");
+        if (id && mapCache[id] && cv) drawMap(cv, mapCache[id]);
+      };
+      img.src = "resources/" + c + ".png";
+    }
+    return imgCache[c].ok ? imgCache[c].img : null;
+  }
+  function drawIcon(ctx, key, cx, cy, r) {
+    var pic = resImage(key);
+    if (pic) { ctx.drawImage(pic, cx - r * 1.3, cy - r * 1.3, r * 2.6, r * 2.6); return; }
+    var st = resStyle(key), shape = st[0], k;
+    ctx.save();
+    ctx.beginPath();
+    if (shape === "square") { ctx.rect(cx - r * .85, cy - r * .85, r * 1.7, r * 1.7); }
+    else if (shape === "diamond") { ctx.moveTo(cx, cy - r * 1.15); ctx.lineTo(cx + r * 1.05, cy); ctx.lineTo(cx, cy + r * 1.15); ctx.lineTo(cx - r * 1.05, cy); ctx.closePath(); }
+    else if (shape === "triangle") { ctx.moveTo(cx, cy - r * 1.1); ctx.lineTo(cx + r * 1.05, cy + r * .85); ctx.lineTo(cx - r * 1.05, cy + r * .85); ctx.closePath(); }
+    else if (shape === "drop") { ctx.moveTo(cx, cy - r * 1.2); ctx.bezierCurveTo(cx + r * 1.1, cy - r * .1, cx + r * .95, cy + r, cx, cy + r); ctx.bezierCurveTo(cx - r * .95, cy + r, cx - r * 1.1, cy - r * .1, cx, cy - r * 1.2); ctx.closePath(); }
+    else if (shape === "star") {
+      for (k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.2; ctx[k ? "lineTo" : "moveTo"](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+      ctx.closePath();
+    } else { ctx.arc(cx, cy, r, 0, Math.PI * 2); }
+    ctx.fillStyle = st[1]; ctx.fill();
+    ctx.lineWidth = Math.max(1, r / 4.5); ctx.strokeStyle = "rgba(10, 14, 20, .85)"; ctx.lineJoin = "round"; ctx.stroke();
+    if (st[2] && r >= 5) { ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(r * 1.3) + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(st[2], cx, cy + 1); }
+    ctx.restore();
+  }
+
+  var mapCache = {};         // the terrain of a game never changes after the start, so it is fetched once
 
   function hash2(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
   function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); }); }
@@ -582,18 +649,6 @@
       if (p === "HILLS") return LAND_TERRAINS[t] ? mix(MAP_COLORS[t], MAP_COLORS.HILL, 0.55) : MAP_COLORS.HILL;
       return MAP_COLORS[t] || "#999999";
     }
-    // border owner and bonus resource of a plot (old maps have neither layer)
-    var ownerCol = {}, ownerLbl = {}, owned = {};
-    (m.owners || []).forEach(function (o) {
-      if (o.id == null || o.id < 0 || o.id > 61) return;
-      var ch = MAP_CHARS.charAt(o.id);
-      ownerCol[ch] = playerColor(o.color, o.idx);
-      ownerLbl[ch] = o.name || ("Player " + (o.idx + 1));
-    });
-    var ownerTxt = m.owner || "", bonusTxt = m.bonus || "", bw = m.bonus_w || 2, bonusNames = m.bonus_names || {};
-    function ownerCh(i) { return i >= 0 && i < ownerTxt.length ? ownerTxt.charAt(i) : "-"; }
-    function colorOf(ch) { return ownerCol[ch] || "#c8c8c8"; }
-    function bonusCode(i) { var c = bonusTxt.substr(i * bw, bw); return (c.length === bw && c.replace(/-/g, "") !== "") ? c : ""; }
     function at(x, y) {                                                   // plot index, wrapping east-west when the map does
       if (y < 0 || y >= h) return -1;
       if (x < 0 || x >= w) { if (!m.wrap_x) return -1; x = (x + w) % w; }
@@ -606,19 +661,6 @@
         var i = y * w + x, px = x * s, py = (h - 1 - y) * s;
         ctx.fillStyle = shade(baseColor(i), isWater(i) ? 0.985 + hash2(x, y) * 0.03 : 0.95 + hash2(x, y) * 0.1);   // water almost flat, land slightly varied
         ctx.fillRect(px, py, s + 0.5, s + 0.5);
-      }
-    }
-    // 1b. borders: a light tint of the owner's colour over every plot they own
-    if (mapState.borders) {
-      for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-          var oc = ownerCh(y * w + x);
-          if (oc === "-") continue;
-          owned[oc] = 1;
-          ctx.globalAlpha = 0.3; ctx.fillStyle = colorOf(oc);
-          ctx.fillRect(x * s, (h - 1 - y) * s, s + 0.5, s + 0.5);
-          ctx.globalAlpha = 1;
-        }
       }
     }
     // 2. symbols for hills, peaks and features
@@ -657,6 +699,21 @@
         }
       }
     }
+    // 2b. rivers: they run along the edges between plots. "S" = the south edge of the plot, "E" = its east edge.
+    if (mapLayers.rivers && m.rivers && m.rivers.length) {
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      [[Math.max(3, s * .24), "#1b4b78"], [Math.max(2, s * .13), "#66bdf2"]].forEach(function (st) {
+        ctx.strokeStyle = st[1]; ctx.lineWidth = st[0];
+        m.rivers.forEach(function (e) {
+          var rx = +e[0] * s, ry = (h - 1 - e[1]) * s;
+          ctx.beginPath();
+          if (e[2] === "S") { ctx.moveTo(rx, ry + s); ctx.lineTo(rx + s, ry + s); }
+          else { ctx.moveTo(rx + s, ry); ctx.lineTo(rx + s, ry + s); }
+          ctx.stroke();
+        });
+      });
+    }
+
     // 3. coastline: a thin dark line where land meets water
     ctx.strokeStyle = "rgba(10, 22, 36, .7)"; ctx.lineWidth = Math.max(1, s / 11); ctx.lineCap = "round";
     for (y = 0; y < h; y++) {
@@ -671,64 +728,17 @@
       }
     }
 
-    // 4. border lines where two owners (or an owner and nobody) meet, drawn just inside the owner's plots
-    if (mapState.borders) {
-      var lw = Math.max(2, s / 6), o2 = lw / 2;
-      ctx.lineWidth = lw; ctx.lineCap = "butt";
-      for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-          i = y * w + x;
-          var own = ownerCh(i);
-          if (own === "-") continue;
-          px = x * s; py = (h - 1 - y) * s;
-          ctx.strokeStyle = lineColor(colorOf(own));
-          [[0, 1, px, py, px + s, py, 0, o2], [0, -1, px, py + s, px + s, py + s, 0, -o2],
-           [-1, 0, px, py, px, py + s, o2, 0], [1, 0, px + s, py, px + s, py + s, -o2, 0]].forEach(function (e) {
-            var j = at(x + e[0], y + e[1]);
-            if (j >= 0 && ownerCh(j) !== own) {
-              ctx.beginPath(); ctx.moveTo(e[2] + e[6], e[3] + e[7]); ctx.lineTo(e[4] + e[6], e[5] + e[7]); ctx.stroke();
-            }
-          });
-        }
-      }
-    }
-    // 5. bonus resources: a small picture on the plot (hover for the name)
-    var resKeys = m.legend && m.legend.bonus ? m.legend.bonus : {}, resSeen = {};
-    if (mapState.res) {
-      for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-          var rc = bonusCode(y * w + x);
-          if (!rc) continue;
-          resSeen[rc] = 1;
-          drawResource(ctx, resKeys[rc], x * s + .5 * s, (h - 1 - y) * s + .5 * s, s);
-        }
-      }
-    }
-
-    // 6. cities: a small x on the plot and the name under it, in the owner's colour
-    var cityAtPlot = {};
-    (m.cities || []).forEach(function (c) { cityAtPlot[c.y * w + c.x] = c; });
-    if (mapState.cities) {
-      var fs = Math.max(6, Math.round(s * 0.36));
-      ctx.font = "bold " + fs + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
-      ctx.lineJoin = "round"; ctx.lineCap = "round";
-      (m.cities || []).forEach(function (c) {
-        if (c.x < 0 || c.x >= w || c.y < 0 || c.y >= h) return;
-        var cx1 = c.x * s + s / 2, cy1 = (h - 1 - c.y) * s + s / 2, d = s * 0.2;
-        var och = (c.owner != null && c.owner >= 0 && c.owner <= 61) ? MAP_CHARS.charAt(c.owner) : "-";
-        var col = lineColor(colorOf(och));
-        function cross() {
-          ctx.beginPath();
-          ctx.moveTo(cx1 - d, cy1 - d); ctx.lineTo(cx1 + d, cy1 + d);
-          ctx.moveTo(cx1 + d, cy1 - d); ctx.lineTo(cx1 - d, cy1 + d);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = "rgba(10, 14, 20, .9)"; ctx.lineWidth = Math.max(3, s / 7); cross();      // dark edge, readable on any ground
-        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s / 14); cross();
-        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10, 14, 20, .9)"; ctx.strokeText(c.name, cx1, cy1 + d + 1);
-        ctx.fillStyle = col; ctx.fillText(c.name, cx1, cy1 + d + 1);
-      });
-    }
+    // 4. resources: a little picture in the top right corner of the plot
+    var bonusAt = {}, counts = {}, bonusName = m.legend.bonus || {};
+    (m.bonuses || []).forEach(function (b) {
+      var key = bonusName[b[2]];
+      if (!key) return;
+      bonusAt[(+b[1]) * w + (+b[0])] = key;
+      counts[key] = (counts[key] || 0) + 1;
+      if (mapLayers.resources) drawIcon(ctx, key, (+b[0] + .72) * s, (h - 1 - b[1] + .3) * s, Math.max(3.5, s * .22));
+    });
+    var riverSet = {};
+    (m.rivers || []).forEach(function (e) { riverSet[e[0] + "," + e[1] + "," + e[2]] = 1; });
 
     // legend
     var legend = [["Ocean", MAP_COLORS.OCEAN], ["Coast", MAP_COLORS.COAST], ["Grass", MAP_COLORS.GRASS], ["Plains", MAP_COLORS.PLAINS],
@@ -736,192 +746,53 @@
     document.getElementById("maplegend").innerHTML = legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
     }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>' +
-    Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
-      var url = resIconURL(resKeys[rc]);
-      return '<span>' + (url ? '<img class="resicon" alt="" src="' + url + '">' : "") + esc(bonusNames[rc] || rc) + '</span>';
-    }).join("") +
-    Object.keys(owned).map(function (ch) {
-      return '<span><span class="sw" style="background:' + colorOf(ch) + '"></span>' + esc(ownerLbl[ch] || "Unknown player") + '</span>';
-    }).join("");
+      (m.rivers && m.rivers.length ? '<span><span class="sw" style="background:#66bdf2"></span>River</span>' : "") +
+      Object.keys(counts).sort().map(function (k) {
+        return '<span><canvas class="ico" data-res="' + esc(k) + '" width="32" height="32"></canvas>' + esc(prettyKey(k)) + ' (' + counts[k] + ')</span>';
+      }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("#maplegend canvas.ico"), function (cv) {
+      drawIcon(cv.getContext("2d"), cv.getAttribute("data-res"), 16, 16, 9);
+    });
 
     // hover: which plot, in the game's own coordinates (x from the west, y from the south)
     var hint = document.getElementById("maphint");
     hint.textContent = "Map " + w + " x " + h + (m.wrap_x ? ", wraps east-west" : "") + (m.wrap_y ? ", wraps north-south" : "") +
-                       (m.turn != null ? ", as of game turn " + relTurn(m.turn, detail && detail.game ? detail.game.start_turn : null) : "") + ". Move over the map to see a plot.";
+                       (m.turn != null ? ", terrain as of game turn " + m.turn : "") + ". Move over the map to see a plot.";
     canvas.onmousemove = function (e) {
       var r = canvas.getBoundingClientRect();
       var cx = Math.floor((e.clientX - r.left) / s), cy = h - 1 - Math.floor((e.clientY - r.top) / s);
       if (cx < 0 || cx >= w || cy < 0 || cy >= h) return;
       var j = cy * w + cx, names = [terrName(j), plotName(j) === "HILLS" || plotName(j) === "PEAK" ? plotName(j) : "", featName(j)].filter(Boolean);
-      var oc2 = ownerCh(j), bc = bonusCode(j);
-      hint.textContent = "Plot " + cx + ", " + cy + ":  " + names.join(", ").toLowerCase().replace(/_/g, " ") +
-        (oc2 !== "-" ? "  |  Owner: " + (ownerLbl[oc2] || "unknown player") : "") +
-        (bc ? "  |  Resource: " + (bonusNames[bc] || bc) : "") +
-        (cityAtPlot[j] ? "  |  City: " + cityAtPlot[j].name + " (size " + cityAtPlot[j].pop + ")" : "");
+      var text = names.join(", ").toLowerCase().replace(/_/g, " ");
+      if (bonusAt[j]) text += ";  resource: " + prettyKey(bonusAt[j]);
+      var sides = [];                                                     // rivers along this plot's four edges
+      if (riverSet[cx + "," + cy + ",S"]) sides.push("south");
+      if (riverSet[cx + "," + cy + ",E"]) sides.push("east");
+      if (riverSet[cx + "," + (cy + 1) + ",S"]) sides.push("north");
+      if (riverSet[((cx - 1 + w) % w) + "," + cy + ",E"]) sides.push("west");
+      if (sides.length) text += ";  river on the " + sides.join(" and ") + " side";
+      hint.textContent = "Plot " + cx + ", " + cy + ":  " + text;
     };
   }
 
-  // ---------- resource pictures ----------
-  // An emoji where one fits (food, animals, luxuries); small drawn shapes for ores, metals and oil (no good emoji exist).
-  // A resource that is in neither list keeps a gold diamond. To add or change one: edit RES_EMOJI / RES_DRAWN.
-  var EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif";
-  var RES_EMOJI = {
-    BONUS_WHEAT: "\u{1F33E}", BONUS_CORN: "\u{1F33D}", BONUS_RICE: "\u{1F35A}", BONUS_BANANA: "\u{1F34C}",
-    BONUS_SUGAR: "\u{1F36C}", BONUS_SPICES: "\u{1F336}\uFE0F", BONUS_WINE: "\u{1F377}",
-    BONUS_COW: "\u{1F404}", BONUS_SHEEP: "\u{1F411}", BONUS_PIG: "\u{1F416}", BONUS_DEER: "\u{1F98C}", BONUS_HORSE: "\u{1F40E}",
-    BONUS_FISH: "\u{1F41F}", BONUS_CRAB: "\u{1F980}", BONUS_CLAM: "\u{1F41A}", BONUS_WHALE: "\u{1F40B}",
-    BONUS_FUR: "\u{1F98A}", BONUS_IVORY: "\u{1F418}", BONUS_SILK: "\u{1F9F5}", BONUS_DYE: "\u{1F3A8}",
-    BONUS_INCENSE: "\u{1F56F}\uFE0F", BONUS_GEMS: "\u{1F48E}"
-  };
-  function resPoly(ctx, cx, cy, r, pts, fill, edge) {
-    ctx.beginPath();
-    pts.forEach(function (p, i) { var x = cx + p[0] * r, y = cy + p[1] * r; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-    ctx.closePath();
-    ctx.fillStyle = fill; ctx.fill();
-    ctx.lineWidth = Math.max(1, r / 5); ctx.lineJoin = "round"; ctx.strokeStyle = edge; ctx.stroke();
-  }
-  function resChunk(fill, edge, light) {                       // a lump of ore
-    return function (ctx, cx, cy, r) {
-      resPoly(ctx, cx, cy, r, [[-1, .1], [-.6, -.7], [.1, -1], [.8, -.6], [1, .2], [.5, .9], [-.5, .8]], fill, edge);
-      ctx.globalAlpha = .75;
-      resPoly(ctx, cx, cy, r, [[-.55, -.15], [-.2, -.6], [.15, -.55], [-.1, -.1]], light, light);
-      ctx.globalAlpha = 1;
-    };
-  }
-  function resIngot(fill, edge, light) {                       // a metal bar
-    return function (ctx, cx, cy, r) {
-      resPoly(ctx, cx, cy, r, [[-1, .6], [1, .6], [.65, -.55], [-.65, -.55]], fill, edge);
-      resPoly(ctx, cx, cy, r, [[-.65, -.55], [.65, -.55], [.5, -.9], [-.5, -.9]], light, edge);
-    };
-  }
-  var RES_DRAWN = {
-    BONUS_COAL: resChunk("#2b2b2e", "#000000", "#8a8a92"),
-    BONUS_IRON: resChunk("#6d7b8d", "#1f262e", "#c3ccd6"),
-    BONUS_COPPER: resChunk("#c8793a", "#4f2a0e", "#f3bf8e"),
-    BONUS_ALUMINUM: resChunk("#cdd6e0", "#46505d", "#ffffff"),
-    BONUS_URANIUM: resChunk("#46c42f", "#16440c", "#dcffd0"),
-    BONUS_STONE: function (ctx, cx, cy, r) {
-      resChunk("#8f8f89", "#363633", "#d4d4ce")(ctx, cx - r * .25, cy + r * .1, r * .85);
-      resChunk("#a9a9a2", "#363633", "#e6e6e0")(ctx, cx + r * .35, cy + r * .3, r * .6);
-    },
-    BONUS_MARBLE: function (ctx, cx, cy, r) {                    // a block with a front, a top and a side
-      resPoly(ctx, cx, cy, r, [[-.9, -.25], [.55, -.25], [.55, .85], [-.9, .85]], "#ebe5dc", "#5f574d");
-      resPoly(ctx, cx, cy, r, [[-.9, -.25], [-.5, -.85], [.95, -.85], [.55, -.25]], "#faf7f2", "#5f574d");
-      resPoly(ctx, cx, cy, r, [[.55, -.25], [.95, -.85], [.95, .25], [.55, .85]], "#cdc5b8", "#5f574d");
-    },
-    BONUS_GOLD: resIngot("#f2b705", "#6b4a00", "#ffe68a"),
-    BONUS_SILVER: resIngot("#b9c0ca", "#444b55", "#f4f6f9"),
-    BONUS_OIL: function (ctx, cx, cy, r) {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - r * 1.15);
-      ctx.bezierCurveTo(cx + r * .95, cy - r * .1, cx + r * .95, cy + r * 1.0, cx, cy + r * 1.0);
-      ctx.bezierCurveTo(cx - r * .95, cy + r * 1.0, cx - r * .95, cy - r * .1, cx, cy - r * 1.15);
-      ctx.closePath();
-      ctx.fillStyle = "#16181d"; ctx.fill();
-      ctx.lineWidth = Math.max(1, r / 5); ctx.strokeStyle = "#000000"; ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(cx - r * .3, cy + r * .2, r * .16, r * .34, .3, 0, 7);
-      ctx.fillStyle = "#6c7fa6"; ctx.fill();
-    }
-  };
-  // one resource picture centred on (cx, cy) inside a plot of s pixels
-  function drawResource(ctx, key, cx, cy, s) {
-    if (RES_EMOJI[key] || RES_DRAWN[key]) {                      // a soft light badge behind the picture, so it reads on any ground
-      ctx.save();
-      ctx.beginPath(); ctx.arc(cx, cy, s * 0.44, 0, 6.2832);
-      ctx.fillStyle = "rgba(255, 255, 255, .74)"; ctx.fill();
-      ctx.lineWidth = Math.max(1, s / 20); ctx.strokeStyle = "rgba(20, 24, 30, .55)"; ctx.stroke();
-      ctx.restore();
-    }
-    if (RES_EMOJI[key]) {
-      ctx.save();
-      ctx.font = Math.max(9, Math.round(s * 0.62)) + "px " + EMOJI_FONT;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(RES_EMOJI[key], cx, cy + s * 0.04);
-      ctx.restore();
-    } else if (RES_DRAWN[key]) {
-      ctx.save(); RES_DRAWN[key](ctx, cx, cy, Math.max(4, s * 0.3)); ctx.restore();
-    } else {                                                     // unknown resource (a mod's): the gold diamond
-      var rr = .22 * s;
-      ctx.save();
-      ctx.lineWidth = Math.max(1, s / 16); ctx.fillStyle = "#ffd84a"; ctx.strokeStyle = "rgba(20, 20, 20, .85)";
-      ctx.beginPath(); ctx.moveTo(cx, cy - rr); ctx.lineTo(cx + rr, cy); ctx.lineTo(cx, cy + rr); ctx.lineTo(cx - rr, cy); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-  }
-  var resIconCache = {};
-  function resIconURL(key) {                                     // a small picture for the legend
-    if (resIconCache[key]) return resIconCache[key];
-    var c = document.createElement("canvas"); c.width = 36; c.height = 36;
-    drawResource(c.getContext("2d"), key, 18, 18, 36);
-    var url = "";
-    try { url = c.toDataURL("image/png"); } catch (e) { url = ""; }
-    resIconCache[key] = url;
-    return url;
-  }
-
-  function fetchMap(id, turn) {
-    var key = id + "@" + turn;
-    if (mapCache[key]) return Promise.resolve(mapCache[key]);
-    return get("/api/games/" + encodeURIComponent(id) + "/map?turn=" + encodeURIComponent(turn)).then(function (m) {
-      var keys = Object.keys(mapCache);
-      if (keys.length >= 12) delete mapCache[keys[0]];                 // keep the few most recent maps only
-      mapCache[key] = m;
-      return m;
-    });
-  }
-  function showMap(id, m) {
-    var canvas = document.getElementById("mapcanvas"), note = document.getElementById("mapnote");
-    if (!canvas) return;
-    if (note) note.hidden = true;
-    currentMap = m;
-    renderMapControls(id);
-    drawMap(canvas, m);
-  }
-  function renderMapControls(id) {
-    var box = document.getElementById("mapctl");
-    if (!box) return;
-    var info = mapTurns[id] || { latest: null, turns: [] }, n = info.turns.length;
-    var start = detail && detail.game ? detail.game.start_turn : null;
-    var sel = mapState.turn != null ? mapState.turn : info.latest;
-    var pos = Math.max(0, info.turns.indexOf(sel));
-    box.innerHTML =
-      '<label><input type="checkbox" id="mapborders"' + (mapState.borders ? " checked" : "") + '> Borders</label>' +
-      '<label><input type="checkbox" id="mapres"' + (mapState.res ? " checked" : "") + '> Resources</label>' +
-      '<label><input type="checkbox" id="mapcities"' + (mapState.cities ? " checked" : "") + '> Cities</label>' +
-      (n > 1 ? '<span class="mapturn"><input type="range" id="mapturn" min="0" max="' + (n - 1) + '" step="1" value="' + pos + '" aria-label="Map turn"> ' +
-               '<span id="mapturnlabel"></span> <button type="button" id="maplatest">Latest</button></span>' : "");
-    function label(p) {
-      var t = info.turns[p];
-      document.getElementById("mapturnlabel").textContent = "Turn " + fmt(relTurn(t, start)) + (t === info.latest ? " (latest)" : "");
-    }
-    function redraw() { if (currentMap) { drawMap(document.getElementById("mapcanvas"), currentMap); } }
-    document.getElementById("mapborders").addEventListener("change", function () { mapState.borders = this.checked; redraw(); });
-    document.getElementById("mapres").addEventListener("change", function () { mapState.res = this.checked; redraw(); });
-    document.getElementById("mapcities").addEventListener("change", function () { mapState.cities = this.checked; redraw(); });
-    var range = document.getElementById("mapturn");
-    if (range) {
-      label(pos);
-      range.addEventListener("input", function () { label(Number(this.value)); });
-      range.addEventListener("change", function () {
-        var t = info.turns[Number(this.value)];
-        mapState.turn = (t === info.latest) ? null : t;
-        loadMap(id);
-      });
-      document.getElementById("maplatest").addEventListener("click", function () { mapState.turn = null; loadMap(id); });
-    }
-  }
   function loadMap(id) {
     var note = document.getElementById("mapnote");
-    get("/api/games/" + encodeURIComponent(id) + "/map/turns").then(function (info) {
-      mapTurns[id] = info;
-      if (mapState.turn != null && info.turns.indexOf(mapState.turn) < 0) mapState.turn = null;
-      return fetchMap(id, mapState.turn != null ? mapState.turn : info.latest);
-    }).then(function (m) { showMap(id, m); })
+    function show(m) {
+      var canvas = document.getElementById("mapcanvas");
+      if (!canvas) return;
+      note.hidden = true;
+      drawMap(canvas, m);
+      var rv = document.getElementById("layerRivers"), rs = document.getElementById("layerRes");
+      if (rv) rv.onchange = function () { mapLayers.rivers = rv.checked; drawMap(document.getElementById("mapcanvas"), m); };
+      if (rs) rs.onchange = function () { mapLayers.resources = rs.checked; drawMap(document.getElementById("mapcanvas"), m); };
+    }
+    if (mapCache[id]) { show(mapCache[id]); return; }
+    get("/api/games/" + encodeURIComponent(id) + "/map").then(function (m) { mapCache[id] = m; show(m); })
       .catch(function () { if (note) note.textContent = "No map received for this game yet."; });
   }
   window.addEventListener("resize", function () {
-    if (currentMap && document.getElementById("mapcanvas")) drawMap(document.getElementById("mapcanvas"), currentMap);
+    var id = hashId();
+    if (id && mapCache[id] && document.getElementById("mapcanvas")) drawMap(document.getElementById("mapcanvas"), mapCache[id]);
   });
 
   // ---------- chart (plain SVG, no libraries) ----------
