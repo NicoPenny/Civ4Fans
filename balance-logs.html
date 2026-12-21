@@ -6,17 +6,100 @@
 *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;color:var(--body);font-family:Arial,"Segoe UI",sans-serif;line-height:1.6;background:radial-gradient(ellipse at top,#262c36 0%,var(--bg) 55%)}
 main{max-width:52rem;margin:0 auto;padding:3.5rem 1.25rem 3rem}.tabs{display:flex;flex-wrap:wrap;gap:1.5rem;margin:-1.5rem 0 1.5rem;font-size:.95rem}.tabs a{color:var(--gold-light)}.tabs a:hover{color:var(--body)}.tabs a:focus-visible{outline:3px solid var(--gold-light);outline-offset:3px}.tabs a[aria-current=page]{color:var(--body);font-weight:700;text-decoration:none}
 header{text-align:center;margin-bottom:2.5rem}h1{margin:0;font:700 clamp(2.5rem,9vw,3.6rem)/1.1 Georgia,"Times New Roman",serif;background:linear-gradient(#ffe191,#be7d23);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #5c3714)}.tagline{margin:.75rem auto 0;max-width:38rem}.rule{height:1px;margin:1.5rem auto 0;max-width:20rem;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
-.release{background:var(--panel);border:1px solid var(--gold);border-left-width:5px;border-radius:3px;padding:1.5rem 1.6rem;margin-bottom:1.25rem}.release h2{margin:0;color:var(--title);font:700 1.8rem Georgia,"Times New Roman",serif}.release-meta{color:var(--gold-light);font-weight:700;margin:.2rem 0 1.2rem}.release p{margin:.35rem 0}.intro{color:var(--muted);font-size:.92rem}
+.release{background:var(--panel);border:1px solid var(--gold);border-left-width:5px;border-radius:3px;padding:1.5rem 1.6rem;margin-bottom:1.25rem}.release h2{margin:0;color:var(--title);font:700 1.8rem Georgia,"Times New Roman",serif}.release-meta{color:var(--gold-light);font-weight:700;margin:.2rem 0 1.2rem}.release p{margin:.35rem 0}.release h3{margin:1.15rem 0 .35rem;color:var(--gold-light);font-size:1.05rem}.release ul{margin:.25rem 0 .7rem;padding-left:1.35rem}.release li{margin:.35rem 0}.intro{color:var(--muted);font-size:.92rem}
 footer{margin-top:2.5rem;text-align:center;font-size:.9rem;color:var(--muted)}footer a{color:var(--gold-light)}
 @media(max-width:520px){main{padding-top:2.5rem}.tabs{gap:1rem}.release{padding:1.2rem}}
 </style></head><body><main>
 <nav class="tabs" aria-label="Main"><a href="index.html">Home</a><a href="games.html">Live Games</a><a href="downloads.html">Downloads</a><a href="balance-logs.html" aria-current="page">Balance Logs</a></nav>
 <header><h1>Balance Logs</h1><p class="tagline">Changes, fixes and balance updates for Beyond the Game.</p><div class="rule"></div></header>
 <!-- ADD A RELEASE: Copy the complete article block below, paste it ABOVE the older release, then edit the version and text. Keep each release self-contained in one block. -->
+
+<article class="release">
+<h2>Beyond the Game 2.48</h2>
+<p class="release-meta">Latest public release</p>
+<p class="intro">Release notes for Beyond the Game 2.48.</p>
+
+<h3>Bug Fixes &amp; UI Improvements</h3>
+<ul>
+<li><strong>Fix Bug – Slavery Unhappiness:</strong> Fixed the total accumulated unhappiness being misrepresented when switching into or out of the Philosophical trait. The count now works correctly in all cases.</li>
+<li><strong>Fix Display Bug – Trait Parsing:</strong> Fixed trait parsing that always displayed the boost as if America were the civilization. For example, it showed +1 Coin on Carnegie Public Library instead of the Library, and failed to handle other Unique Building cases correctly.</li>
+<li><strong>UI Improvement – Game Analyzer Science Widget:</strong> Added historical timelines for each player, showing a turn-by-turn timestamp of every technology discovery.</li>
+</ul>
+
+<h3>Victory &amp; Game Modes</h3>
+<ul>
+<li><strong>New Victory Type – Cities &amp; Capital:</strong> Designed for two-team teamers. At the end of the game, victory is checked sequentially using: number of cities conquered; number of capitals conquered; surviving civilization ratio within the team; turns remaining when the first city was conquered; unit-kill metric; and score. The unit-kill metric is total units killed in both attack and defence, plus three times the number of units killed while attacking a city.</li>
+<li><strong>New Variant – Ancient Wars Civic:</strong> Adds two civics to each civic category to align with the Ancient Wars mod. This provides an interesting alternative for Ancient Wars teamers.</li>
+</ul>
+
+<h3>Expansion Balance</h3>
+<ul>
+<li><strong>Cavalry Strength &amp; Dragon:</strong> The option to reduce Cavalry Strength is now disabled by default, making normal game strength the default. When that option combination is used, the base strength of the Dragon is reduced from 18 to 17 (for example, either 15/17 or 14/16 with the option reactivated).</li>
+</ul>
+
+<h3>Civic Expansion</h3>
+<ul>
+<li><strong>Revolutionary:</strong> Also allows multiple technologies to be researched in the same turn when there is sufficient technology overflow.</li>
+<li><strong>Dynasty:</strong> No longer grants free Monarchy.</li>
+</ul>
+
+<h3>Technology Expansion</h3>
+<ul>
+<li><strong>Warrior Code:</strong> Prerequisites changed to Archery and Bronze Working, instead of Archery and Aesthetics.</li>
+</ul>
+
+<h3>Building Balance</h3>
+<ul>
+<li><strong>Elite Barracks:</strong> Grants +2 XP to melee units instead of +3 XP.</li>
+<li><strong>Elephant Camp:</strong> Production bonus for Elephants increased to +25% from +15%.</li>
+</ul>
+
+<h3>Resource Balance</h3>
+<ul>
+<li><strong>Jade:</strong> Now discovered with Alphabet, like Sapphire. Tea is now discovered with Aesthetics; the two positions have been inverted.</li>
+<li><strong>Jade:</strong> Now grants the Piracy promotion to Triremes instead of Amber. The Wheel technology has also been balanced around Jade resources.</li>
+</ul>
+
+<h3>Trait Balance</h3>
+<ul>
+<li><strong>Financial:</strong> Improvement boost is now +75%, rather than +50% (and no longer the full +100% used in previous versions).</li>
+<li><strong>Financial:</strong> No longer grants the Chainmail promotion to Armor units.</li>
+<li><strong>Financial:</strong> New free Assault promotion for Gunpowder and Melee units. Assault provides +25% against Armor, like Ambush.</li>
+<li><strong>Charismatic:</strong> Pagan Shrine now provides +2 Coins instead of +1 Coin.</li>
+<li><strong>Charismatic:</strong> Can activate Dynasty (change of leader) without a technology prerequisite.</li>
+<li><strong>Charismatic:</strong> No longer removes the technology prerequisite for Elephant Camp.</li>
+</ul>
+
+<h3>Wonder Balance</h3>
+<ul>
+<li><strong>Sphinx:</strong> Cost increased to 350 hammers from 250.</li>
+<li><strong>Krak Chevalier:</strong> Cost reduced to 350 hammers from 600.</li>
+<li><strong>Terracotta Army:</strong> Culture increased to +4 from +2.</li>
+<li><strong>Himeji Castle:</strong> Culture increased to +4 from +2.</li>
+</ul>
+
+<h3>Civilization Balance</h3>
+<ul>
+<li><strong>Egypt – Civic Caravan:</strong> Slave contribution to wonder production is now 100% of their production value instead of 125%.</li>
+<li><strong>Mongolia – Civic Pax Mongolia:</strong> Also allows Keshiks to be converted back into production for regular buildings, like the Huns' Nomad Settlers.</li>
+<li><strong>Greece – Civic Isonomia:</strong> Also allows Phalanxes and Hoplites to be converted back into production of Workers.</li>
+<li><strong>Khmer – Foraging Civic:</strong> Allows a Great Priest to remove one Ivory resource from the map to trigger a Golden Age, once per game.</li>
+<li><strong>Carthage – Punic Pastoralism:</strong> Grants a free Elephant every five turns instead of every four.</li>
+</ul>
+
+<h3>Map Callbacks</h3>
+<ul>
+<li>Added a map callback allowing scripts to modify the Number of Cities Cost.</li>
+<li>Added a map callback allowing scripts to modify the Cost of Civics.</li>
+<li><strong>ThreeIron:</strong> Implements both callbacks. Its default Civic Cost is now 80%, replacing the previous 80% Distance Cost setting.</li>
+</ul>
+</article>
+
 <article class="release">
 <h2>Beyond the Game 2.47</h2>
-<p class="release-meta">Latest public release</p>
+<p class="release-meta">Previous public release</p>
 <p class="intro">Release notes for Beyond the Game 2.47.</p>
 </article>
+
 <footer><p><a href="downloads.html">Go to Downloads</a></p><p>Made by NicoPenny</p></footer>
 </main></body></html>
