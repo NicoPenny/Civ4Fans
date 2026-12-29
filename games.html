@@ -447,7 +447,11 @@
         } else if (c.k === "traits") {
           cell = esc(traitText(v) || "-");
         } else if (c.k === "civics") {
-          cell = esc(v || "-") + (r.anarchy > 0 ? ' <span class="dim">(anarchy ' + r.anarchy + ')</span>' : "");
+          var uniq = r.civics_unique || [];                  // unique civics: bold, in the player's colour
+          cell = String(v || "-").split(", ").map(function (name) {
+            return uniq.indexOf(name) < 0 ? esc(name)
+              : '<strong style="color:' + lineColor(playerColor(r.color, r.idx)) + '" title="Unique civic">' + esc(name) + '</strong>';
+          }).join(", ") + (r.anarchy > 0 ? ' <span class="dim">(anarchy ' + r.anarchy + ')</span>' : "");
         } else if (c.signed) {
           cell = (v == null || v === "") ? "-" : (Number(v) > 0 ? "+" : "") + fmt(v);        // +12 / -3 like the game
         } else if (c.date) {
@@ -503,7 +507,7 @@
         type: s.status || p.status, turn: s.turn, score: s.score, cities: s.cities, cities_lost: s.cities_lost,
         cities_razed: s.cities_razed, food: s.food, production: s.production, gnp: s.gnp,
         army: s.army, golden_ages: s.golden_ages, tech: s.tech, tech_turns: s.tech_turns,
-        civics: s.civics, anarchy: s.anarchy,
+        civics: s.civics, civics_unique: s.civics_unique, anarchy: s.anarchy,
         gold_rate: s.gold_rate, research_rate: s.research_rate, updated: s.updated
       };
     });
@@ -692,6 +696,29 @@
         }
       }
     }
+    // 4b. rivers run along plot edges: code 1 = south edge, 2 = east edge, 3 = both
+    var rivers = m.rivers || "";
+    if (rivers) {
+      var segs = [];
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          var code = Number(rivers.charAt(y * w + x));
+          px = x * s; py = (h - 1 - y) * s;
+          if (code & 1) {
+            segs.push([px, py + s, px + s, py + s]);
+            if (y === 0 && m.wrap_y) segs.push([px, 0, px + s, 0]);             // same edge, seen from the top
+          }
+          if (code & 2) {
+            segs.push([px + s, py, px + s, py + s]);
+            if (x === w - 1 && m.wrap_x) segs.push([0, py, 0, py + s]);         // same edge, seen from the left
+          }
+        }
+      }
+      ctx.lineCap = "round"; ctx.strokeStyle = "#48b4ff"; ctx.lineWidth = Math.max(2, s / 6);
+      ctx.beginPath();
+      segs.forEach(function (e) { ctx.moveTo(e[0], e[1]); ctx.lineTo(e[2], e[3]); });
+      ctx.stroke();
+    }
     // 5. bonus resources: a small picture on the plot (hover for the name)
     var resKeys = m.legend && m.legend.bonus ? m.legend.bonus : {}, resSeen = {};
     if (mapState.res) {
@@ -735,7 +762,7 @@
                   ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
     document.getElementById("maplegend").innerHTML = legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
-    }).join("") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>' +
+    }).join("") + (rivers ? '<span><span class="sw" style="background:#48b4ff"></span>River</span>' : "") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span>' +
     Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
       var url = resIconURL(resKeys[rc]);
       return '<span>' + (url ? '<img class="resicon" alt="" src="' + url + '">' : "") + esc(bonusNames[rc] || rc) + '</span>';
