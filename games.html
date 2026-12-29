@@ -110,7 +110,7 @@
   /* one line per player */
   .table-wrap { overflow-x: auto; }
   table.grid { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
-  .grid th, .grid td { padding: .28rem .35rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+  .grid th, .grid td { padding: .28rem .27rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
   .grid th { color: var(--lbl); font-weight: 700; font-size: .74rem; }
   .grid th.sortable { cursor: pointer; user-select: none; }
   .grid th.sortable:hover { color: var(--ttl); }
@@ -163,6 +163,11 @@
   .maplegend .lg.res .resicon { width: 15px; height: 15px; margin-right: .15rem; }
   .chartgroup { display: inline-flex; flex-wrap: wrap; gap: 1rem; margin-left: 1rem; font: 400 .85rem system-ui, sans-serif; }
   .chartgroup[hidden] { display: none; }
+  .grid .civs { font-size: .72rem; }
+  #events .bar, #events .list { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
+  #events .list { max-height: 9rem; overflow-y: auto; }
+  #events button { font: inherit; font-size: .76rem; padding: .15rem .5rem; cursor: pointer; }
+  #events button[aria-pressed="true"] { outline: 2px solid var(--gold); }
 </style>
 </head>
 <body>
@@ -476,6 +481,7 @@
             return uniq.indexOf(name) < 0 ? esc(name)
               : '<strong style="color:' + lineColor(playerColor(r.color, r.idx)) + '" title="Unique civic">' + esc(name) + '</strong>';
           }).join(", ") + (r.anarchy > 0 ? ' <span class="dim">(anarchy ' + r.anarchy + ')</span>' : "");
+          cell = '<span class="civs">' + cell + '</span>';
         } else if (c.signed) {
           cell = (v == null || v === "") ? "-" : (Number(v) > 0 ? "+" : "") + fmt(v);        // +12 / -3 like the game
         } else if (c.date) {
@@ -561,7 +567,7 @@
         '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
       '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
         '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
-      '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn <span class="chartgroup" id="chartgroup" hidden><label><input type="checkbox" value="players"> Show graph by players</label><label><input type="checkbox" value="teams"> Show graph by teams</label></span></h3><div class="metrics" id="metrics">' +
+      '<section class="block" style="--h:' + hueFor(g) + '"><h3 id="turnhead">Turn by turn <span class="chartgroup" id="chartgroup" hidden><label><input type="checkbox" value="players"> Show graph by players</label><label><input type="checkbox" value="teams"> Show graph by teams</label></span></h3><div id="events"></div><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
         }).join("") + '</div><div id="chartbox"></div><div class="readout" id="readout"></div></section>';
@@ -1037,7 +1043,34 @@
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
   }
 
-  var graphBy = "players";
+  var graphBy = "players", mark = null, eventKind = "all";
+  function drawEvents(names) {
+    var box = document.getElementById("events"), all = detail.events || [];
+    var start = detail.game.start_turn;
+    var list = all.filter(function (e) { return eventKind === "all" || e.kind === eventKind; }).reverse();
+    box.innerHTML = !all.length ? "" :
+      '<div class="bar"><b>Events</b>' + [["all", "All"], ["army", "Battles"], ["civic", "Civics"], ["leader", "Leader / traits"]].map(function (k) {
+        return '<button type="button" data-kind="' + k[0] + '" aria-pressed="' + (eventKind === k[0]) + '">' + k[1] + '</button>';
+      }).join("") + '</div><div class="list">' + list.map(function (e) {
+        var on = mark && mark.game === detail.game.id && mark.turn === e.turn;
+        return '<button type="button" data-turn="' + e.turn + '" aria-pressed="' + !!on + '">T' + fmt(relTurn(e.turn, start)) + " \u00b7 " +
+          esc(names[e.idx] || "Player " + (e.idx + 1)) + " \u00b7 " + esc(e.text) + '</button>';
+      }).join("") + '</div>';
+    box.onclick = function (ev) {
+      var b = ev.target.closest("button");
+      if (!b) return;
+      if (b.dataset.kind) { eventKind = b.dataset.kind; drawEvents(names); return; }
+      var t = Number(b.dataset.turn), id = detail.game.id;
+      mark = { game: id, turn: t };
+      var info = mapTurns[id];
+      if (info) {                                                 // the map jumps to that turn too
+        var earlier = info.turns.filter(function (x) { return x <= t; });
+        if (earlier.length) { var m = Math.max.apply(null, earlier); mapState.turn = m === info.latest ? null : m; loadMap(id); }
+      }
+      drawChart();
+      document.getElementById("turnhead").scrollIntoView({ behavior: "smooth" });
+    };
+  }
   function drawChart() {
     var d = detail, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
     var m = METRICS.filter(function (x) { return x.key === metric; })[0];
@@ -1076,6 +1109,7 @@
         pts: Object.keys(sums).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return { t: t, v: sums[t] }; })
       };
     });
+    drawEvents(slots);
     var all = [];
     series.forEach(function (s) { s.pts.forEach(function (pt) { all.push(pt); }); });
     if (!all.length) {
@@ -1118,6 +1152,9 @@
         s.pts.forEach(function (pt) { svg += '<circle cx="' + X(pt.t) + '" cy="' + Y(pt.v) + '" r="3" fill="' + s.color + '"/>'; });
       }
     });
+    var marked = mark && mark.game === detail.game.id && turns.indexOf(mark.turn) >= 0 ? mark.turn : null;
+    if (marked !== null) svg += '<line x1="' + X(marked) + '" x2="' + X(marked) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#ffd23f" stroke-width="2" stroke-dasharray="5 4"/>';
+    var rest = marked !== null ? marked : tmax;
     svg += '<line id="hov" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#f0f0eb" stroke-width="1" opacity="0"/></svg>';
     box.innerHTML = svg;
 
@@ -1129,7 +1166,7 @@
       });
       readout.innerHTML = html;
     }
-    show(tmax);
+    show(rest);
 
     var el = document.getElementById("chart"), hov = document.getElementById("hov");
     el.addEventListener("pointermove", function (e) {
@@ -1139,7 +1176,7 @@
       hov.setAttribute("x1", X(best)); hov.setAttribute("x2", X(best)); hov.setAttribute("opacity", "1");
       show(best);
     });
-    el.addEventListener("pointerleave", function () { hov.setAttribute("opacity", "0"); show(tmax); });
+    el.addEventListener("pointerleave", function () { hov.setAttribute("opacity", "0"); show(rest); });
   }
 
   // ---------- interaction (one set of listeners on the page container) ----------
