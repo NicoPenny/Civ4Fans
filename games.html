@@ -159,6 +159,10 @@
   #filters[hidden] { display: none; }
   .maplegend { flex-direction: column; gap: .45rem; }
   .maplegend .lg { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; }
+  .maplegend .lg.res { gap: .2rem .5rem; font-size: .72rem; }
+  .maplegend .lg.res .resicon { width: 15px; height: 15px; margin-right: .15rem; }
+  .chartgroup { display: inline-flex; flex-wrap: wrap; gap: 1rem; margin-left: 1rem; font: 400 .85rem system-ui, sans-serif; }
+  .chartgroup[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -209,7 +213,11 @@
     { key: "gold_rate",   label: "Gold/turn" },
     { key: "research_rate", label: "Science/turn" },
     { key: "army",        label: "Army power" },
-    { key: "cities_lost", label: "Cities lost" }
+    { key: "cities_lost", label: "Cities lost" },
+    { key: "techs",          label: "Techs discovered", team: true },
+    { key: "total_science",  label: "Total science",    team: true },
+    { key: "hammers",        label: "Total hammers" },
+    { key: "unit_hammers",   label: "Unit hammers" }
   ];
 
   // One line per player. Every attribute we hold for a player is a column.
@@ -553,11 +561,16 @@
         '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
       '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
         '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
-      '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn</h3><div class="metrics" id="metrics">' +
+      '<section class="block" style="--h:' + hueFor(g) + '"><h3>Turn by turn <span class="chartgroup" id="chartgroup" hidden><label><input type="checkbox" value="players"> Show graph by players</label><label><input type="checkbox" value="teams"> Show graph by teams</label></span></h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
         }).join("") + '</div><div id="chartbox"></div><div class="readout" id="readout"></div></section>';
 
+    document.getElementById("chartgroup").addEventListener("change", function (e) {
+      // one of the two is always ticked: ticking or unticking a box switches between them
+      graphBy = (e.target.value === "teams") === e.target.checked ? "teams" : "players";
+      drawChart();
+    });
     document.getElementById("metrics").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -793,14 +806,14 @@
     // legend
     var legend = [["Ocean", MAP_COLORS.OCEAN], ["Coast", MAP_COLORS.COAST], ["Grass", MAP_COLORS.GRASS], ["Plains", MAP_COLORS.PLAINS],
                   ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
-    document.getElementById("maplegend").innerHTML = '<div class="lg"><b>Tiles</b>' + legend.map(function (l) {
+    document.getElementById("maplegend").innerHTML = '<div class="lg">' + legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
     }).join("") + (rivers ? '<span><span class="sw" style="background:#48b4ff"></span>River</span>' : "") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span></div>' +
-    '<div class="lg"><b>Resources</b>' + Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
+    '<div class="lg res">' + Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
       var url = resIconURL(resKeys[rc]);
       return '<span>' + (url ? '<img class="resicon" alt="" src="' + url + '">' : "") + esc(bonusNames[rc] || rc) + '</span>';
     }).join("") + '</div>' +
-    '<div class="lg"><b>Players</b>' + Object.keys(owned).map(function (ch) {
+    '<div class="lg">' + Object.keys(owned).map(function (ch) {
       return '<span><span class="sw" style="background:' + colorOf(ch) + '"></span>' + esc(ownerLbl[ch] || "Unknown player") + '</span>';
     }).join("") + '</div>';
 
@@ -1024,6 +1037,7 @@
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
   }
 
+  var graphBy = "players";
   function drawChart() {
     var d = detail, box = document.getElementById("chartbox"), readout = document.getElementById("readout");
     var m = METRICS.filter(function (x) { return x.key === metric; })[0];
@@ -1034,11 +1048,32 @@
     d.players.forEach(function (p) { slots[p.idx] = p.name || ("Slot " + p.idx); slotColor[p.idx] = p.color; });
     d.stats.forEach(function (s) { if (!(s.idx in slots)) slots[s.idx] = "Slot " + s.idx; });
 
-    var series = Object.keys(slots).map(Number).sort(function (a, b) { return a - b; }).map(function (idx) {
+    var teamOf = {}, size = {};
+    d.players.forEach(function (p) { teamOf[p.idx] = (p.team == null || p.team === "") ? "slot" + p.idx : "team" + p.team; });
+    var idxs = Object.keys(slots).map(Number).sort(function (a, b) { return a - b; });
+    idxs.forEach(function (i) { var k = teamOf[i] || "slot" + i; teamOf[i] = k; size[k] = (size[k] || 0) + 1; });
+    var teamer = Object.keys(size).some(function (k) { return size[k] > 1; });
+    var group = document.getElementById("chartgroup");
+    group.hidden = !teamer;
+    Array.prototype.forEach.call(group.querySelectorAll("input"), function (x) { x.checked = x.value === graphBy; });
+    var byTeam = teamer && graphBy === "teams", groups = {}, order = [];
+    idxs.forEach(function (i) {
+      var k = byTeam ? teamOf[i] : "slot" + i;
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(i);
+    });
+    var series = order.map(function (k) {
+      var members = groups[k], sums = {};
+      d.stats.forEach(function (s) {
+        if (members.indexOf(s.idx) < 0 || s[m.key] == null) return;
+        // techs and science belong to the whole team in the game: take the value once, do not add it up
+        if (!(s.turn in sums)) sums[s.turn] = s[m.key];
+        else sums[s.turn] = m.team ? Math.max(sums[s.turn], s[m.key]) : sums[s.turn] + s[m.key];
+      });
       return {
-        name: slots[idx], color: lineColor(playerColor(slotColor[idx], idx)),
-        pts: d.stats.filter(function (s) { return s.idx === idx && s[m.key] != null; })
-                    .map(function (s) { return { t: s.turn, v: s[m.key] }; })
+        name: members.map(function (i) { return slots[i]; }).join(" + "),
+        color: lineColor(playerColor(slotColor[members[0]], members[0])),
+        pts: Object.keys(sums).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return { t: t, v: sums[t] }; })
       };
     });
     var all = [];
