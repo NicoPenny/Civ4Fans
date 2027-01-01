@@ -155,7 +155,8 @@
   footer { margin-top: 1.25rem; text-align: center; font-size: .8rem; color: var(--muted); }
   footer p { margin: 0 0 .3rem; }
   .headrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
-  #filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; padding: 0; border: 0; font-size: .9rem; }
+  #filters .frow { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1rem; }
+  #filters { display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: 0; border: 0; font-size: .9rem; }
   #filters[hidden] { display: none; }
   .maplegend { flex-direction: column; gap: .45rem; }
   .maplegend .lg { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; }
@@ -181,10 +182,17 @@
 
   <div class="headrow">
     <h1>Live Games</h1>
-    <fieldset id="filters" aria-label="Game Type">
+    <fieldset id="filters" aria-label="Filters">
+      <div class="frow">
+        <label><input type="checkbox" value="live" checked> Live</label>
+        <label><input type="checkbox" value="stale" checked> Idle</label>
+        <label><input type="checkbox" value="finished" checked> Finished</label>
+      </div>
+      <div class="frow">
       <label><input type="checkbox" value="Multi" checked> Multi</label>
       <label><input type="checkbox" value="Local Multi" checked> Local Multi</label>
       <label><input type="checkbox" value="Solo" checked> Solo</label>
+      </div>
     </fieldset>
   </div>
   <div class="hairline"></div>
@@ -222,7 +230,10 @@
     { key: "techs",          label: "Techs discovered", team: true },
     { key: "total_science",  label: "Total science",    team: true },
     { key: "hammers",        label: "Total hammers" },
-    { key: "unit_hammers",   label: "Unit hammers" }
+    { key: "unit_hammers",   label: "Unit hammers (all units)" },
+    { key: "military_hammers", label: "Military unit hammers" },
+    { key: "building_hammers", label: "Building hammers" },
+    { key: "world_wonder_hammers",   label: "World wonder hammers" }
   ];
 
   // One line per player. Every attribute we hold for a player is a column.
@@ -506,9 +517,9 @@
       view.innerHTML = '<div class="empty"><h2>No games yet</h2><p>Games appear here once a player starts one with the monitor on.</p></div>';
       return;
     }
-    var list = overview.filter(function (item) { var t = item.game.game_type; return !t || !hiddenTypes[t]; });
+    var list = overview.filter(function (item) { var t = item.game.game_type; return (!t || !hiddenTypes[t]) && !hiddenTypes[item.game.status]; });
     if (!list.length) {
-      view.innerHTML = '<p class="empty">No games match the ticked game types.</p>';
+      view.innerHTML = '<p class="empty">No games match the ticked boxes.</p>';
       return;
     }
     view.innerHTML = list.map(function (item) {
@@ -535,8 +546,34 @@
     });
   });
 
+  var shown = "";                                  // what is on screen, to skip redraws with no news
+  function isNew(data) {
+    var now = location.hash + JSON.stringify(data);
+    if (now === shown) return false;
+    shown = now;
+    return true;
+  }
+  function redraw(draw) {
+    var y = window.scrollY, old = document.getElementById("mapcanvas"), section = view.querySelector("#mapsection");
+    var sameGame = old && hashId() && view.querySelector('section[data-id="' + CSS.escape(hashId()) + '"]');
+    view.style.minHeight = view.offsetHeight + "px";        // stops the page collapsing and jumping to the top
+    var mapHeight = sameGame && section ? section.offsetHeight : 0;
+    draw();
+    var fresh = document.getElementById("mapcanvas");
+    if (sameGame && fresh) {
+      fresh.width = old.width; fresh.height = old.height; fresh.style.cssText = old.style.cssText;
+      fresh.getContext("2d").drawImage(old, 0, 0);           // old picture stays until the new one is ready
+      document.getElementById("mapsection").style.minHeight = mapHeight + "px";
+    }
+    window.scrollTo(0, y);
+    setTimeout(function () { view.style.minHeight = ""; }, 1500);
+  }
+
   function loadOverview() {
-    return get("/api/overview").then(function (data) { overview = data; renderOverview(); });
+    return get("/api/overview").then(function (data) {
+      if (hashId() || !isNew(data)) return;
+      overview = data; redraw(renderOverview);
+    });
   }
 
   // ---------- one game's own page: same block plus charts ----------
@@ -591,7 +628,10 @@
   }
 
   function loadGame(id) {
-    return get("/api/games/" + encodeURIComponent(id)).then(function (data) { detail = data; renderGame(); });
+    return get("/api/games/" + encodeURIComponent(id)).then(function (data) {
+      if (id !== hashId() || !isNew(data)) return;
+      detail = data; redraw(renderGame);
+    });
   }
 
   // ---------- map (one square per plot, drawn on a canvas) ----------
@@ -766,9 +806,26 @@
           }
         }
       }
-      ctx.lineCap = "round"; ctx.strokeStyle = "#48b4ff"; ctx.lineWidth = Math.max(2, s / 6);
+      var near = {}, at = {};
+      var bend = function (x0, y0) {                // the same small shift every time for a given corner
+        var n = Math.sin(x0 * 12.9898 + y0 * 78.233) * 43758.5453, k = Math.sin(x0 * 39.3 + y0 * 11.1) * 24634.6;
+        return [x0 + (n - Math.floor(n) - .5) * s * .3, y0 + (k - Math.floor(k) - .5) * s * .3];
+      };
+      segs.forEach(function (e) {
+        var u = e[0] + "," + e[1], v = e[2] + "," + e[3];
+        at[u] = bend(e[0], e[1]); at[v] = bend(e[2], e[3]);
+        (near[u] = near[u] || []).push(v); (near[v] = near[v] || []).push(u);
+      });
+      ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#8fdcff"; ctx.lineWidth = Math.max(1, s / 11);
       ctx.beginPath();
-      segs.forEach(function (e) { ctx.moveTo(e[0], e[1]); ctx.lineTo(e[2], e[3]); });
+      Object.keys(near).forEach(function (u) {
+        var p0 = at[u], mids = near[u].map(function (v) { return [(p0[0] + at[v][0]) / 2, (p0[1] + at[v][1]) / 2]; });
+        if (mids.length === 2) {                    // a bend: curve through the corner
+          ctx.moveTo(mids[0][0], mids[0][1]); ctx.quadraticCurveTo(p0[0], p0[1], mids[1][0], mids[1][1]);
+        } else {                                    // a source or a fork
+          mids.forEach(function (q) { ctx.moveTo(p0[0], p0[1]); ctx.lineTo(q[0], q[1]); });
+        }
+      });
       ctx.stroke();
     }
     // 5. bonus resources: a small picture on the plot (hover for the name)
@@ -814,7 +871,7 @@
                   ["Desert", MAP_COLORS.DESERT], ["Tundra", MAP_COLORS.TUNDRA], ["Snow", MAP_COLORS.SNOW], ["Hills", MAP_COLORS.HILL], ["Peak", MAP_COLORS.PEAK]];
     document.getElementById("maplegend").innerHTML = '<div class="lg">' + legend.map(function (l) {
       return '<span><span class="sw" style="background:' + l[1] + '"></span>' + l[0] + '</span>';
-    }).join("") + (rivers ? '<span><span class="sw" style="background:#48b4ff"></span>River</span>' : "") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span></div>' +
+    }).join("") + (rivers ? '<span><span class="sw" style="background:#8fdcff;height:3px"></span>River</span>' : "") + '<span>Forest, jungle, oasis and flood plains are drawn on top of the ground colour.</span></div>' +
     '<div class="lg res">' + Object.keys(resSeen).sort(function (a, b) { return String(bonusNames[a] || a).localeCompare(String(bonusNames[b] || b)); }).map(function (rc) {
       var url = resIconURL(resKeys[rc]);
       return '<span>' + (url ? '<img class="resicon" alt="" src="' + url + '">' : "") + esc(bonusNames[rc] || rc) + '</span>';
@@ -1212,6 +1269,8 @@
   function route() {
     var id = hashId();
     window.scrollTo(0, 0);
+    shown = "";
+    view.style.minHeight = "";
     filters.hidden = !!id;                                       // the filter is for the list only
     (id ? loadGame(id) : loadOverview()).catch(showError);
   }
