@@ -169,6 +169,11 @@
   #events .list { max-height: 9rem; overflow-y: auto; }
   #events button { font: inherit; font-size: .76rem; padding: .15rem .5rem; cursor: pointer; }
   #events button[aria-pressed="true"] { outline: 2px solid var(--gold); }
+  .foldhead { cursor: pointer; }
+  h3.foldhead::before, .foldhead h2::before { content: "\25BE"; display: inline-block; width: 1.1em; }
+  section.shut h3.foldhead::before, section.shut .foldhead h2::before { content: "\25B8"; }
+  section.shut > :not(.foldhead) { display: none !important; }
+  section.shut > .foldhead { margin-bottom: 0; }
 </style>
 </head>
 <body>
@@ -599,12 +604,13 @@
       ? '<p class="note">These updates arrived without a start message, which usually means a loaded save game.</p>' : "";
 
     view.innerHTML =
-      '<section class="block" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
+      '<section class="block" data-sec="game" data-id="' + esc(g.id) + '" style="--h:' + hueFor(g) + '">' +
         '<div class="titleline"><h2>' + esc(gameTitle(g)) + '</h2>' + badge(g.status) + facts(g) +
         '<a href="#">All live games</a></div>' + note + playersTable(g.id, rows, g.start_turn) + '</section>' +
-      '<section class="block" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
+      '<section class="block" data-sec="events" style="--h:' + hueFor(g) + '"><h3>Historical events</h3><div id="events"></div></section>' +
+      '<section class="block" data-sec="map" id="mapsection" style="--h:' + hueFor(g) + '"><h3>Map</h3><div class="mapctl" id="mapctl"></div><div id="mapbox"><canvas id="mapcanvas" class="mapcanvas" hidden></canvas></div>' +
         '<div class="readout" id="maphint"></div><div class="maplegend" id="maplegend"></div><p class="note" id="mapnote">Loading the map...</p></section>' +
-      '<section class="block" style="--h:' + hueFor(g) + '"><h3 id="turnhead">Turn by turn <span class="chartgroup" id="chartgroup" hidden><label><input type="checkbox" value="players"> Show graph by players</label><label><input type="checkbox" value="teams"> Show graph by teams</label></span></h3><div id="events"></div><div class="metrics" id="metrics">' +
+      '<section class="block" data-sec="turns" style="--h:' + hueFor(g) + '"><h3 id="turnhead">Turn by turn <span class="chartgroup" id="chartgroup" hidden><label><input type="checkbox" value="players"> Show graph by players</label><label><input type="checkbox" value="teams"> Show graph by teams</label></span></h3><div class="metrics" id="metrics">' +
         METRICS.map(function (m) {
           return '<button type="button" data-key="' + m.key + '" aria-pressed="' + (m.key === metric) + '">' + m.label + '</button>';
         }).join("") + '</div><div id="chartbox"></div><div class="readout" id="readout"></div></section>';
@@ -623,9 +629,49 @@
       });
       drawChart();
     });
+    setupFolds();
     drawChart();
     loadMap(g.id);
   }
+
+  // ---------- sections that open and close when their title is clicked ----------
+  var folded = { game: false, map: false, events: true, turns: false }, foldedFor = null;
+  function showFold(sec) {
+    var shut = folded[sec.getAttribute("data-sec")];
+    sec.classList.toggle("shut", shut);
+    sec.querySelector(".foldhead").setAttribute("aria-expanded", String(!shut));
+  }
+  function setupFolds() {
+    if (foldedFor !== hashId()) {                   // another game: back to the starting layout
+      folded = { game: false, map: false, events: true, turns: false };
+      foldedFor = hashId();
+    }
+    Array.prototype.forEach.call(view.querySelectorAll("section[data-sec]"), function (sec) {
+      var head = sec.firstElementChild;
+      head.classList.add("foldhead");
+      head.tabIndex = 0;
+      showFold(sec);
+    });
+  }
+  function openSection(name) {
+    folded[name] = false;
+    var sec = view.querySelector('section[data-sec="' + name + '"]');
+    if (sec) showFold(sec);
+  }
+  function toggleFold(e) {
+    var head = e.target.closest(".foldhead");
+    if (!head || e.target.closest("a, input, label, button, th")) return;     // those keep their own job
+    var sec = head.parentNode, name = sec.getAttribute("data-sec");
+    folded[name] = !folded[name];
+    sec.style.minHeight = "";
+    showFold(sec);
+    if (!folded[name] && name === "map") loadMap(detail.game.id);              // drawn again at the right size
+    if (!folded[name] && name === "turns") drawChart();
+  }
+  view.addEventListener("click", toggleFold);
+  view.addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("foldhead")) { e.preventDefault(); toggleFold(e); }
+  });
 
   function loadGame(id) {
     return get("/api/games/" + encodeURIComponent(id)).then(function (data) {
@@ -1105,8 +1151,8 @@
     var box = document.getElementById("events"), all = detail.events || [];
     var start = detail.game.start_turn;
     var list = all.filter(function (e) { return eventKind === "all" || e.kind === eventKind; }).reverse();
-    box.innerHTML = !all.length ? "" :
-      '<div class="bar"><b>Events</b>' + [["all", "All"], ["army", "Battles"], ["civic", "Civics"], ["leader", "Leader / traits"]].map(function (k) {
+    box.innerHTML = !all.length ? '<p class="note">No events yet: battles, civic and leader changes show up here.</p>' :
+      '<div class="bar">' + [["all", "All"], ["army", "Battles"], ["civic", "Civics"], ["leader", "Leader / traits"]].map(function (k) {
         return '<button type="button" data-kind="' + k[0] + '" aria-pressed="' + (eventKind === k[0]) + '">' + k[1] + '</button>';
       }).join("") + '</div><div class="list">' + list.map(function (e) {
         var on = mark && mark.game === detail.game.id && mark.turn === e.turn;
@@ -1124,6 +1170,7 @@
         var earlier = info.turns.filter(function (x) { return x <= t; });
         if (earlier.length) { var m = Math.max.apply(null, earlier); mapState.turn = m === info.latest ? null : m; loadMap(id); }
       }
+      openSection("turns");
       drawChart();
       document.getElementById("turnhead").scrollIntoView({ behavior: "smooth" });
     };
